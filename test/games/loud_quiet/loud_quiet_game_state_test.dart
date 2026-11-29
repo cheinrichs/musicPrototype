@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +14,7 @@ import 'package:ear_trainer/games/loud_quiet/models/dynamic_ladder.dart';
 import 'package:ear_trainer/models/game_status.dart';
 import 'package:ear_trainer/models/round_order.dart';
 import 'package:ear_trainer/models/round_set_length.dart';
+import 'package:ear_trainer/ui/components/answer_bubble.dart';
 
 /// Records every sound asked for — the path and its gain — and plays nothing.
 class _RecordingAudio implements AudioController {
@@ -376,7 +378,10 @@ void main() {
     });
 
     testWidgets('Observe: the arrow comes once both are heard; tapping it '
-        'logs the round and moves on', (tester) async {
+        'sends both flying onto the meter, quiet one first, each sounding '
+        'as it lands, then logs the round and moves on (card 231)', (
+      tester,
+    ) async {
       final audio = _RecordingAudio();
       final game = _game(audio)..startGame();
       await _playThrough(tester);
@@ -386,75 +391,65 @@ void main() {
       expect(game.showArrow, isFalse);
       game.tapInstrument(1);
       expect(game.showArrow, isTrue);
+      final round = game.currentRound!;
+      final loud = round.loudSide;
+      audio.notes.clear();
       game.tapArrow();
+      expect(game.observeFlightPlan, [1 - loud, loud]);
+      expect(game.showArrow, isFalse, reason: 'its job is done');
+      expect(game.currentPromptIndex, 0, reason: 'the flight is watched');
+      expect(audio.notes, isEmpty, reason: 'nothing sounds until a landing');
+
+      await tester.pump(LoudQuietGameState.observeFlightStepDuration);
+      expect(audio.notes.single.$2, round.playbackGainOf(1 - loud));
+      expect(game.needleSwing!.position, lessThan(1), reason: 'the quiet one');
+      final quietSwing = game.needleSwing!.position;
+      await tester.pump(LoudQuietGameState.observeFlightStepDuration);
+      expect(audio.notes, hasLength(2));
+      expect(audio.notes.last.$2, round.playbackGainOf(loud));
+      expect(game.needleSwing!.position, greaterThan(quietSwing));
+
+      // They rest there — for the loud one's whole sound — then move on.
+      await tester.pump(LoudQuietGameState.observeFlightHold);
+      expect(game.currentPromptIndex, 0);
+      await tester.pump(
+        _RecordingAudio.length - LoudQuietGameState.observeFlightHold,
+      );
       expect(game.currentPromptIndex, 1);
+      expect(game.isObserveFlying, isFalse);
       expect(game.records.single.observeTapSequence, [0, 0, 1]);
+      expect(game.records.single.observeFlightOrder, [1 - loud, loud]);
       expect(game.records.single.firstResponseCorrect, isNull);
       expect(game.correctCount, 1);
       game.dispose();
     });
 
-    testWidgets('Explore: five correct taps celebrate; wrong taps never '
-        'fail the round', (tester) async {
+    testWidgets('Observe: during the flight, taps are IGNORED — not sounded, '
+        'not queued — a character tap replays nothing, and Skip still '
+        'works', (tester) async {
       final audio = _RecordingAudio();
-      final game = _game(audio, stage: AgencyStage.explore)..startGame();
+      final game = _game(audio)..startGame();
       await _playThrough(tester);
-      final target = game.currentRound!.targetSide;
-      for (var i = 0; i < 7; i++) {
-        game.tapInstrument(1 - target);
+      game
+        ..tapInstrument(0)
+        ..tapInstrument(1)
+        ..tapArrow();
+      audio.notes.clear();
+      for (var i = 0; i < 10; i++) {
+        game.tapInstrument(i % 2);
+        await game.tapCharacter(piper: i.isEven);
       }
-      expect(game.status, GameStatus.awaitingInput);
-      expect(game.sparkleSide, isNull);
-      for (var i = 0; i < 4; i++) {
-        game.tapInstrument(target);
-      }
-      expect(game.sparkleSide, target);
-      expect(game.correctTapProgress, 4);
-      final confetti = game.confettiTrigger;
-      game.tapInstrument(target);
-      expect(game.confettiTrigger, confetti + 1);
-      expect(game.status, GameStatus.showingFeedback);
-      expect(game.records.single.correctTapCount, 5);
-      expect(game.records.single.wrongTapCount, 7);
-      expect(game.records.single.firstResponseCorrect, isFalse);
-      await tester.pump(LoudQuietGameState.celebration);
+      expect(audio.notes, isEmpty);
+      expect(game.observeFlightPlan, isNotNull, reason: 'still flying');
+      await tester.pump(LoudQuietGameState.observeFlightStepDuration * 2);
+      expect(audio.notes, hasLength(2), reason: 'only the two landings');
+      game.escape();
       expect(game.currentPromptIndex, 1);
-      game.dispose();
-    });
-
-    // Every interaction must behave correctly when tapped as fast as a child
-    // can tap (docs/product/STANDING_RULES.md).
-    testWidgets('Explore, tapped faster than the celebration: taps after the '
-        'fifth still sound but cannot delay, re-score or re-record the '
-        'round, which still advances', (tester) async {
-      final audio = _RecordingAudio();
-      final game = _game(audio, stage: AgencyStage.explore)..startGame();
-      await _playThrough(tester);
-      final target = game.currentRound!.targetSide;
-      for (var i = 0; i < 5; i++) {
-        game.tapInstrument(target);
-      }
-      expect(game.advanceUnderway, isTrue);
-      final confetti = game.confettiTrigger;
-      final notesBefore = audio.notes.length;
-      // 40 taps, 20 ms apart: 800 ms of spam, then until the celebration's
-      // end, both sides.
-      for (var i = 0; i < 40; i++) {
-        game.tapInstrument(i.isEven ? target : 1 - target);
-        await tester.pump(const Duration(milliseconds: 20));
-        if (game.currentPromptIndex == 1) break;
-      }
-      expect(
-        audio.notes.length,
-        greaterThan(notesBefore),
-        reason: 'a tap still plays the instrument',
-      );
-      await tester.pump(LoudQuietGameState.celebration);
-      expect(game.currentPromptIndex, 1, reason: 'the round still advances');
-      expect(game.records, hasLength(1), reason: 'recorded once');
-      expect(game.records.single.correctTapCount, 5);
-      expect(game.correctCount, 1, reason: 'counted once');
-      expect(game.confettiTrigger, confetti, reason: 'no second burst');
+      expect(game.records.single.skipped, isTrue);
+      expect(game.records, hasLength(1), reason: 'the hold never re-records');
+      await tester.pump(const Duration(seconds: 5));
+      expect(game.records, hasLength(1));
+      expect(game.currentPromptIndex, 1);
       game.dispose();
     });
 
@@ -471,23 +466,119 @@ void main() {
       expect(game.advanceUnderway, isFalse);
       expect(game.currentPromptIndex, 0, reason: 'the child decides when');
       game.tapArrow();
+      expect(game.advanceUnderway, isTrue);
+      game.dispose();
+    });
+
+    testWidgets('Explore: the bubbles are shown from the start but ASLEEP; '
+        'a pop on a sleeping bubble does nothing; they wake together once '
+        'both sounds have played (Cooper, 2026-11-27)', (tester) async {
+      final audio = _RecordingAudio();
+      final game = _game(audio, stage: AgencyStage.explore)..startGame();
+      await tester.pump();
+      expect(game.bubblesShown, isTrue);
+      expect(game.bubblesActive, isFalse);
+      game.popBubble(game.currentRound!.targetSide);
+      expect(game.burstSide, isNull);
+      expect(game.wigglesOf(0) + game.wigglesOf(1), 0, reason: 'no wiggle');
+      await tester.pump(LoudQuietGameState.noteGap);
+      expect(game.bubblesActive, isFalse, reason: 'one sound is not both');
+      await tester.pump(LoudQuietGameState.noteGap);
+      expect(game.bubblesActive, isTrue);
+      game.dispose();
+    });
+
+    testWidgets('Explore: a tap during the opening sounds cuts them short, '
+        'but the bubbles sleep until the child has heard BOTH', (tester) async {
+      final audio = _RecordingAudio();
+      final game = _game(audio, stage: AgencyStage.explore)..startGame();
+      await tester.pump();
+      game.tapInstrument(0);
+      expect(game.status, GameStatus.awaitingInput);
+      expect(game.bubblesActive, isFalse);
+      game.tapInstrument(0);
+      expect(game.bubblesActive, isFalse);
+      game.tapInstrument(1);
+      expect(game.bubblesActive, isTrue);
+      game.dispose();
+    });
+
+    testWidgets('Explore: a tap only listens; the FIRST POP is the answer — '
+        'right bursts, flies, sounds as it lands, and the round moves on', (
+      tester,
+    ) async {
+      final audio = _RecordingAudio();
+      final game = _game(audio, stage: AgencyStage.explore)..startGame();
+      await _playThrough(tester);
+      final round = game.currentRound!;
+      final target = round.targetSide;
+      for (var i = 0; i < 7; i++) {
+        game.tapInstrument(i % 2);
+      }
+      expect(game.status, GameStatus.awaitingInput, reason: 'taps answer none');
+      expect(game.records, isEmpty);
+      audio.notes.clear();
+      game.popBubble(target);
+      expect(game.burstSide, target);
+      expect(game.bubblesShown, isFalse);
+      expect(game.bubblesActive, isFalse, reason: 'one answer');
+      await tester.pump(LoudQuietGameState.bubbleBurst);
+      expect(game.drop, LoudQuietDrop.correct);
+      expect(game.records.single.firstResponseCorrect, isTrue);
+      expect(game.records.single.notesHeardBeforeFirstResponse, isTrue);
+      expect(game.records.single.wrongTapCount, 0, reason: 'taps are free');
+      expect(audio.notes, isEmpty, reason: 'still in the air');
+      await tester.pump(LoudQuietGameState.bubbleFlight);
+      expect(audio.notes.single.$2, round.playbackGainOf(target));
+      await tester.pump(_RecordingAudio.length);
       expect(game.currentPromptIndex, 1);
       game.dispose();
     });
 
-    testWidgets('Explore: five taps on the wrong one bring a nudge in the '
-        'asking character\'s voice, with the thinking pose', (tester) async {
+    testWidgets('Explore: a wrong pop wiggles and never bursts, and is the '
+        'first answer; two in a row bring one nudge in the asking '
+        'character\'s voice, with the thinking pose', (tester) async {
       final audio = _RecordingAudio();
       final game = _game(audio, stage: AgencyStage.explore)..startGame();
       await _playThrough(tester);
-      final wrong = 1 - game.currentRound!.targetSide;
-      for (var i = 0; i < 5; i++) {
-        game.tapInstrument(wrong);
-      }
+      final target = game.currentRound!.targetSide;
+      game.popBubble(1 - target);
+      expect(game.wigglesOf(1 - target), 1);
+      expect(game.burstSide, isNull);
+      expect(audio.lines, isEmpty, reason: 'one is never a pattern');
+      game.popBubble(1 - target);
       expect(audio.lines, hasLength(1));
       expect(game.isConsidering, isTrue);
       await tester.pump(LoudQuietGameState.retryMinimum);
       expect(game.isConsidering, isFalse);
+      game.popBubble(target);
+      await tester.pump(LoudQuietGameState.bubbleBurst);
+      expect(game.records.single.firstResponseCorrect, isFalse);
+      expect(game.records.single.wrongTapCount, 2);
+      await tester.pump(const Duration(seconds: 3));
+      game.dispose();
+    });
+
+    // Every interaction must behave correctly when tapped as fast as a child
+    // can tap (docs/product/STANDING_RULES.md).
+    testWidgets('Explore, popped and tapped as fast as a child can: one '
+        'answer, recorded once, and the round still advances', (tester) async {
+      final audio = _RecordingAudio();
+      final game = _game(audio, stage: AgencyStage.explore)..startGame();
+      await _playThrough(tester);
+      final target = game.currentRound!.targetSide;
+      for (var i = 0; i < 60; i++) {
+        game.popBubble(i.isEven ? target : 1 - target);
+        game.tapInstrument(i % 2);
+        if (i % 7 == 0) unawaited(game.tapCharacter(piper: i.isEven));
+        await tester.pump(const Duration(milliseconds: 20));
+        if (game.currentPromptIndex == 1) break;
+      }
+      await tester.pump(const Duration(seconds: 3));
+      expect(game.currentPromptIndex, 1, reason: 'the round still advances');
+      expect(game.records, hasLength(1), reason: 'recorded once');
+      expect(game.records.single.firstResponseCorrect, isTrue);
+      expect(game.correctCount, 1, reason: 'counted once');
       game.dispose();
     });
 
@@ -607,6 +698,10 @@ void main() {
       game.escape();
       expect(game.status, GameStatus.completed);
       game.dispose();
+    });
+
+    test('the burst the game waits for is the bubble\'s own animation', () {
+      expect(LoudQuietGameState.bubbleBurst, AnswerBubble.burstDuration);
     });
 
     testWidgets('the session completes after the last round', (tester) async {

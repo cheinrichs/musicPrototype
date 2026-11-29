@@ -218,19 +218,91 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('Observe: the arrow appears once both are heard, and moves on', (
-    tester,
-  ) async {
+  testWidgets('Observe: the arrow appears once both are heard; it sends '
+      'both onto the meter — each to its OWN end, the loud one last — and '
+      'the round moves on (card 231)', (tester) async {
     await mount(tester);
     expect(find.byTooltip('Tap when ready'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('lq-instrument-0')));
     await tester.tap(find.byKey(const ValueKey('lq-instrument-1')));
     await tester.pump();
     expect(find.byTooltip('Tap when ready'), findsOneWidget);
+    final loud = game.currentRound!.loudSide;
+    final layout = LoudQuietLayout(const Size(667, 375));
+    Offset centreOf(int side) =>
+        tester.getCenter(find.byKey(ValueKey('lq-instrument-$side')));
     await tester.tap(find.byTooltip('Tap when ready'));
     await tester.pump();
+    expect(find.byTooltip('Tap when ready'), findsNothing);
+    final notes = audio.notes;
+    await frames(tester, 900 + 32);
+    expect(audio.notes, notes + 1, reason: 'the quiet one sounds on landing');
+    final quietAt = centreOf(1 - loud);
+    final quietEnd = layout.platform(LoudQuietLayout.quietPlatform);
+    expect((quietAt.dx - quietEnd.dx).abs(), lessThan(4));
+    expect(quietAt.dy, lessThan(quietEnd.dy), reason: 'standing on it');
+    await frames(tester, 900);
+    expect(audio.notes, notes + 2);
+    final loudAt = centreOf(loud);
+    final loudEnd = layout.platform(LoudQuietLayout.loudPlatform);
+    expect((loudAt.dx - loudEnd.dx).abs(), lessThan(4));
+    expect(loudAt.dy, lessThan(loudEnd.dy));
+    expect(tester.takeException(), isNull);
+    await frames(tester, 2000);
     expect(game.currentPromptIndex, 1);
     await finish(tester);
+  });
+
+  testWidgets('Explore: two bubbles, IDENTICAL and at EXACTLY the same '
+      'height, asleep at first; a tap on a sleeping one does nothing; awake, '
+      'the right pop bursts and its instrument flies to the asked-for end', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(667, 375);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    audio = _QuietAudio();
+    game = LoudQuietGameState(
+      audio: audio,
+      random: math.Random(4),
+      agencyStage: AgencyStage.explore,
+    );
+    addTearDown(game.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: LoudQuietScreen(gameState: game)),
+    );
+    await tester.pump();
+    await tester.pump();
+    final bubbles = [
+      for (final side in [0, 1]) find.byKey(ValueKey('lq-bubble-$side')),
+    ];
+    expect(bubbles[0], findsOneWidget, reason: 'shown at once');
+    expect(bubbles[1], findsOneWidget);
+    expect(game.bubblesActive, isFalse, reason: 'but asleep');
+    final rects = [for (final b in bubbles) tester.getRect(b)];
+    expect(rects[0].top, rects[1].top);
+    expect(rects[0].size, rects[1].size);
+    final target = game.currentRound!.targetSide;
+    await tester.tap(bubbles[target]);
+    await tester.pump();
+    expect(game.burstSide, isNull);
+    expect(game.wigglesOf(target), 0);
+
+    await frames(tester, 4700);
+    expect(game.bubblesActive, isTrue);
+    expect(tester.getRect(bubbles[0]).top, tester.getRect(bubbles[1]).top);
+    await tester.tap(bubbles[target]);
+    await tester.pump();
+    expect(game.burstSide, target);
+    await frames(tester, 520 + 500 + 64);
+    final layout = LoudQuietLayout(const Size(667, 375));
+    final end = layout.platform(layout.slotPlatformFor(loud: game.asksLoud));
+    final at = tester.getCenter(find.byKey(ValueKey('lq-instrument-$target')));
+    expect((at.dx - end.dx).abs(), lessThan(4));
+    expect(tester.takeException(), isNull);
+    await finish(tester);
+    // The next round's six-second guidance runs past [finish]'s wait.
+    await tester.pump(const Duration(seconds: 3));
   });
 
   testWidgets('Decide: dragging the asked-for instrument to the slot lands '

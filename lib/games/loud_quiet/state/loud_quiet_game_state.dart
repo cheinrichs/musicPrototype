@@ -39,10 +39,12 @@ class NeedleSwing {
 /// High vs Low, about loudness instead of pitch.
 ///
 /// - **Observe:** two sounds play; the child taps each as often as they like;
-///   the needle swings to how loud each one is; the earned arrow moves on.
+///   the needle swings to how loud each one is; the earned arrow sends both
+///   flying onto the meter, quiet one first, each sounding as it lands
+///   ([observeFlightPlan], as High vs Low's flight to the tree).
 /// - **Explore:** the round asks for the loud (Clef) or the quiet (Piper)
-///   one; correct taps build a sparkle on that instrument; five finish the
-///   round in confetti. No failure state.
+///   one. A tap only listens; the answer is popping the bubble over an
+///   instrument ([popBubble], card 231, as High vs Low). No failure state.
 /// - **Decide:** drag the asked-for one to its end of the dial — loud to the
 ///   far side, quiet to the near side.
 ///
@@ -51,7 +53,8 @@ class NeedleSwing {
 /// happens: the round token, the status machine, the earned arrow, Explore's
 /// five-correct-taps rule and six-second guidance, the five-tap nudge rule
 /// with the shared pool, the thinking pose while a nudge plays, the skip
-/// logged as its own event, and [RoundInstrumentation] (borrowed as-is).
+/// logged as its own event, Explore's bubbles and Observe's flight (card
+/// 231), and [RoundInstrumentation] (borrowed as-is).
 ///
 /// **The needle answers every sound it is free to show** (Trello card 208):
 /// the round's own playback and every tap, each a complete gesture — swing
@@ -132,6 +135,30 @@ class LoudQuietGameState extends ChangeNotifier {
   /// When Explore's parent guidance arrives, as on High vs Low.
   static const guidanceDelay = Duration(seconds: 6);
 
+  /// How long a correct bubble's burst plays before the instrument flies
+  /// (8 frames at 65 ms — `AnswerBubble.burstDuration`, checked by test).
+  /// The same as High vs Low's.
+  static const bubbleBurst = Duration(milliseconds: 520);
+
+  /// How long a popped instrument takes to reach its end of the dial. It
+  /// sounds as it lands.
+  static const bubbleFlight = Duration(milliseconds: 500);
+
+  /// Wrong pops in a row before the gentle nudge — two, as High vs Low
+  /// (Cooper, 2026-11-23). Explore here is always two instruments (none has
+  /// three below Decide), so two wrong pops in a row means popping the SAME
+  /// rejected bubble again: a pattern, never bad luck.
+  static const nudgeAfterWrongPops = 2;
+
+  /// Each instrument's flight onto the meter at Observe, as High vs Low's
+  /// flight to the tree.
+  static const observeFlightStepDuration = Duration(milliseconds: 900);
+
+  /// The least time both rest on the meter after the last lands, before the
+  /// next round — longer if the loud one is still sounding, so its needle
+  /// gesture is never cut off.
+  static const observeFlightHold = Duration(milliseconds: 1200);
+
   final List<LoudQuietRound> _rounds = [];
   int _index = 0;
   GameStatus _status = GameStatus.notStarted;
@@ -148,9 +175,22 @@ class LoudQuietGameState extends ChangeNotifier {
   final Set<int> _heard = {};
   final List<int> _tapSequence = [];
   bool _showArrow = false;
-  int _correctTaps = 0;
   int _wrongTaps = 0;
-  final FiveTapCounter _exploreTaps = FiveTapCounter();
+
+  /// Every side whose sound has played in full this round — by the round's
+  /// own playthrough or the child's tap. Explore's bubbles wake only once
+  /// it holds every side: no answer before listening (card 231).
+  final Set<int> _heardSides = {};
+
+  // Explore's bubbles (card 231). See [popBubble].
+  int? _burstSide;
+  final List<int> _wiggles = [0, 0, 0];
+  int _wrongPopStreak = 0;
+
+  // Observe's flight onto the meter. See [tapArrow].
+  List<int>? _flightPlan;
+  int _flightStep = 0;
+  Timer? _flightTimer;
   bool _guidanceVisible = false;
   LoudQuietDrop _drop = LoudQuietDrop.none;
   int? _lastDropSide;
@@ -160,7 +200,6 @@ class LoudQuietGameState extends ChangeNotifier {
   bool _waitedForPlaythrough = true;
   int? _firstResponseSide;
   bool _roundRecorded = false;
-  int _confettiTrigger = 0;
   int _correct = 0;
   final List<RoundInstrumentation> _records = [];
 
@@ -187,16 +226,55 @@ class LoudQuietGameState extends ChangeNotifier {
   bool get dialLocked =>
       agencyStage == AgencyStage.decide && _drop != LoudQuietDrop.correct;
 
-  /// Observe: the earned arrow, once every instrument has been heard.
-  bool get showArrow => agencyStage == AgencyStage.observe && _showArrow;
+  /// Observe: the earned arrow, once every instrument has been heard — gone
+  /// once it has sent them flying.
+  bool get showArrow =>
+      agencyStage == AgencyStage.observe && _showArrow && !isObserveFlying;
 
-  /// Explore: how many correct taps so far this round (the sparkle's count).
-  int get correctTapProgress => _correctTaps;
+  /// Observe's flight onto the meter: the sides in the order they fly, the
+  /// quiet one first, so the last thing the child watches is the loud one
+  /// landing at the loud end. Null when no flight is running.
+  List<int>? get observeFlightPlan =>
+      _flightPlan == null ? null : List.unmodifiable(_flightPlan!);
 
-  /// Explore: the instrument wearing the sparkle, once found.
-  int? get sparkleSide => agencyStage == AgencyStage.explore && _correctTaps > 0
-      ? currentRound?.targetSide
-      : null;
+  /// Whether the flight is running, including the hold after the last
+  /// landing. Skip still works throughout; taps are ignored.
+  bool get isObserveFlying => _flightPlan != null;
+
+  /// Where [side] is in the flight: null when none is running; otherwise its
+  /// place in [observeFlightPlan] and whether it has left its stump yet.
+  ({int order, bool airborne})? observeFlightOf(int side) {
+    final plan = _flightPlan;
+    if (plan == null) return null;
+    final order = plan.indexOf(side);
+    return (order: order, airborne: order <= _flightStep);
+  }
+
+  /// Whether Explore's bubbles can be popped: only once every sound has been
+  /// heard (so every pop follows listening), while the round waits for an
+  /// answer, and not once it is answered. Both wake together.
+  bool get bubblesActive =>
+      agencyStage == AgencyStage.explore &&
+      _status == GameStatus.awaitingInput &&
+      _heardSides.length >= (currentRound?.sideCount ?? 2) &&
+      _burstSide == null &&
+      !advanceUnderway;
+
+  /// Whether Explore's bubbles are on screen: from the moment the round
+  /// loads, asleep until [bubblesActive] (Cooper, 2026-11-27: visible at
+  /// once, inert, then they wake), until the round is answered.
+  bool get bubblesShown =>
+      agencyStage == AgencyStage.explore &&
+      _status != GameStatus.completed &&
+      _status != GameStatus.notStarted &&
+      _burstSide == null &&
+      !advanceUnderway;
+
+  /// The side whose bubble burst (a correct pop), or null.
+  int? get burstSide => _burstSide;
+
+  /// Bumped at every wrong pop on [side] — each bump wiggles its bubble.
+  int wigglesOf(int side) => _wiggles[side];
 
   LoudQuietDrop get drop => _drop;
   int? get lastDropSide => _lastDropSide;
@@ -204,9 +282,6 @@ class LoudQuietGameState extends ChangeNotifier {
   /// Whether the asking character is "considering" — the thinking pose —
   /// while a nudge plays or a wrong drop settles back.
   bool get isConsidering => _considering;
-
-  /// Bumped when the fifth correct tap at Explore fires the confetti.
-  int get confettiTrigger => _confettiTrigger;
 
   /// Decide: a drop can land.
   bool get canDrop =>
@@ -281,9 +356,13 @@ class LoudQuietGameState extends ChangeNotifier {
     _heard.clear();
     _tapSequence.clear();
     _showArrow = false;
-    _correctTaps = 0;
     _wrongTaps = 0;
-    _exploreTaps.reset();
+    _heardSides.clear();
+    _burstSide = null;
+    _wiggles.fillRange(0, _wiggles.length, 0);
+    _wrongPopStreak = 0;
+    _flightPlan = null;
+    _flightStep = 0;
     _guidanceVisible = false;
     _drop = LoudQuietDrop.none;
     _lastDropSide = null;
@@ -318,6 +397,8 @@ class LoudQuietGameState extends ChangeNotifier {
         unawaited(_playSide(side));
       }
       await _wait(noteGap);
+      if (token != _token) return;
+      _heardSides.add(side);
     }
     if (token != _token) return;
     _becomeAnswerable(token);
@@ -400,6 +481,9 @@ class LoudQuietGameState extends ChangeNotifier {
     // Low (the spam-tap hang): once the round is resolved, a tap still plays
     // the instrument and swings the needle, but counts for nothing.
     if (advanceUnderway) {
+      // Observe's flight: taps are IGNORED while it runs — not queued, not
+      // sounded; the landing sounds are the ones to hear (card 231).
+      if (isObserveFlying) return;
       _ring(side);
       unawaited(_playSide(side));
       return;
@@ -409,9 +493,9 @@ class LoudQuietGameState extends ChangeNotifier {
       _timer?.cancel();
       _becomeAnswerable(++_token);
     }
-    // The first answer (tier evidence): a tap only at Explore. At Decide a
-    // tap is listening and the answer is the first drop.
-    if (agencyStage == AgencyStage.explore) _firstResponseSide ??= side;
+    // A tap is never the answer: at Explore the answer is the first pop
+    // ([popBubble]), at Decide the first drop. A tap is listening.
+    _heardSides.add(side);
     _ring(side);
     // Every tap is its own complete needle gesture, even the same
     // instrument four times running (card 208) — see [_playSide].
@@ -422,22 +506,47 @@ class LoudQuietGameState extends ChangeNotifier {
         _heard.add(side);
         _tapSequence.add(side);
         if (_heard.length >= 2) _showArrow = true;
+      // Explore (card 231): a tap ONLY plays the instrument. The old
+      // five-correct-taps resolution, its sparkle, confetti and five-tap
+      // nudge are retired with it, as on High vs Low.
       case AgencyStage.explore:
-        if (side == round.targetSide) {
-          _stopConsidering();
-          _correctTaps++;
-          if (_correctTaps >= 5) {
-            _confettiTrigger++;
-            _celebrate(side);
-          }
-        } else {
-          _wrongTaps++;
-        }
-        final fired = _exploreTaps.tap(side);
-        if (fired && side != round.targetSide) _nudge(_token);
       case AgencyStage.decide:
         break;
     }
+    notifyListeners();
+  }
+
+  /// Explore's answer (Trello card 231, as High vs Low): the child pops the
+  /// bubble over [side]. A tap on a sleeping bubble never reaches here.
+  ///
+  /// **The pop is the round's FIRST ANSWER** for tier evidence (Cooper,
+  /// 2026-11-22), and it can only come after every sound was heard.
+  ///
+  /// - **Right:** the bubble bursts, then the instrument flies to its end of
+  ///   the dial and sounds as it lands, the needle swinging to its level.
+  /// - **Wrong:** the bubble wiggles and does not burst; nothing moves and
+  ///   nothing speaks. Two wrong pops in a row bring the gentle nudge.
+  void popBubble(int side) {
+    final round = currentRound;
+    if (round == null || !bubblesActive) return;
+    _firstResponseSide ??= side;
+    if (side == round.targetSide) {
+      _stopConsidering();
+      _burstSide = side;
+      _wrongPopStreak = 0;
+      final token = _token;
+      _timer?.cancel();
+      _timer = Timer(bubbleBurst, () {
+        if (token != _token) return;
+        _celebrate(side);
+      });
+      notifyListeners();
+      return;
+    }
+    _wrongTaps++;
+    _wiggles[side]++;
+    _wrongPopStreak++;
+    if (_wrongPopStreak == nudgeAfterWrongPops) _nudge(_token);
     notifyListeners();
   }
 
@@ -512,8 +621,9 @@ class LoudQuietGameState extends ChangeNotifier {
     _considering = false;
   }
 
-  /// The round is resolved and on its way out — see [tapInstrument].
-  bool get advanceUnderway => _drop == LoudQuietDrop.correct;
+  /// The round is resolved and on its way out — a correct answer's
+  /// celebration, or Observe's flight — see [tapInstrument].
+  bool get advanceUnderway => _drop == LoudQuietDrop.correct || isObserveFlying;
 
   void _celebrate(int side) {
     // Once per round: a second call would cancel the scheduled advance and
@@ -531,24 +641,26 @@ class LoudQuietGameState extends ChangeNotifier {
     _record();
     notifyListeners();
     _timer?.cancel();
-    if (agencyStage == AgencyStage.decide) {
-      unawaited(_openTheDial(token, side));
-      return;
-    }
-    _timer = Timer(celebration, () {
-      if (token != _token) return;
-      _advance();
-    });
+    // Both land and sound: Decide's drop opens the lock a beat after the
+    // chime; Explore's popped instrument sounds as it reaches the dial.
+    unawaited(
+      _soundOnTheDial(
+        token,
+        side,
+        agencyStage == AgencyStage.decide ? dialOpenBeat : bubbleFlight,
+      ),
+    );
   }
 
   /// A beat after the chime, so the chime doesn't mask a quiet one.
   static const dialOpenBeat = Duration(milliseconds: 400);
 
-  /// Decide's correct drop opens the lock (now [dialLocked] is false): the
-  /// instrument plays and the needle sweeps to its level while it does, and
-  /// the round waits for the sound to finish before moving on (card 208).
-  Future<void> _openTheDial(int token, int side) async {
-    await _wait(dialOpenBeat);
+  /// After [beat], the answered instrument plays and the needle sweeps to
+  /// its level while it does, and the round waits for the sound to finish
+  /// before moving on (card 208). At Decide the correct drop has opened the
+  /// lock ([dialLocked] is false now); Explore has none.
+  Future<void> _soundOnTheDial(int token, int side, Duration beat) async {
+    await _wait(beat);
     if (token != _token) return;
     final length = await _playSide(side);
     if (token != _token) return;
@@ -559,15 +671,56 @@ class LoudQuietGameState extends ChangeNotifier {
     });
   }
 
-  /// Observe's earned arrow: the child decides they're done.
+  /// Observe's earned arrow: the child decides they're done, and both
+  /// instruments fly onto the meter (card 231, as High vs Low's flight to
+  /// the tree) — the quiet one to the quiet end first, then the loud one to
+  /// the loud end, each sounding AS IT LANDS, the needle swinging to its
+  /// level: the moment "loud sound" and "loud end" are welded together.
   void tapArrow() {
-    if (!showArrow) return;
+    final round = currentRound;
+    if (!showArrow || round == null) return;
     _audio.playSfx(SfxType.correct);
-    // A finished round counts, as High vs Low counts every round not
-    // skipped — Observe has no wrong answer.
-    _correct++;
-    _record();
-    _advance();
+    _flightPlan = [
+      for (var side = 0; side < round.sideCount; side++)
+        if (side != round.loudSide) side,
+      round.loudSide,
+    ];
+    _flightStep = 0;
+    _scheduleFlightStep(_token);
+    notifyListeners();
+  }
+
+  void _scheduleFlightStep(int token) {
+    _flightTimer?.cancel();
+    _flightTimer = Timer(observeFlightStepDuration, () async {
+      _flightTimer = null;
+      if (token != _token || _flightPlan == null) return;
+      final landed = _flightPlan![_flightStep];
+      _ring(landed);
+      final sounding = _playSide(landed);
+      _flightStep++;
+      notifyListeners();
+      if (_flightStep < _flightPlan!.length) {
+        _scheduleFlightStep(token);
+        return;
+      }
+      // All landed: rest there, then the round counts — as High vs Low
+      // counts every round not skipped; Observe has no wrong answer — with
+      // the flight order on its record, and the next begins.
+      final length = await sounding;
+      if (token != _token || _flightPlan == null) return;
+      _flightTimer = Timer(
+        length > observeFlightHold ? length : observeFlightHold,
+        () {
+          _flightTimer = null;
+          if (token != _token) return;
+          _correct++;
+          _record();
+          _flightPlan = null;
+          _advance();
+        },
+      );
+    });
   }
 
   /// Tapping a character replays the round (card 195), as on High vs Low:
@@ -578,7 +731,11 @@ class LoudQuietGameState extends ChangeNotifier {
   Future<void> tapCharacter({required bool piper}) async {
     if (_status == GameStatus.completed ||
         _status == GameStatus.showingFeedback ||
-        _status == GameStatus.notStarted) {
+        _status == GameStatus.notStarted ||
+        // A popped bubble bursting, or Observe's flight: the round is
+        // answered and leaving — a replay now would strand it.
+        _burstSide != null ||
+        advanceUnderway) {
       return;
     }
     _replays++;
@@ -630,6 +787,7 @@ class LoudQuietGameState extends ChangeNotifier {
     final round = currentRound;
     if (round == null || _roundRecorded) return;
     _roundRecorded = true;
+    final flight = _flightPlan;
     _records.add(
       RoundInstrumentation(
         promptNumber: _index + 1,
@@ -639,10 +797,19 @@ class LoudQuietGameState extends ChangeNotifier {
             : _firstResponseSide == null
             ? null
             : _firstResponseSide == round.targetSide,
+        // Explore's pop can only follow every sound (see [bubblesActive]),
+        // so its answers are always evidence. Decide still reads
+        // [waitedForPlaythrough], unchanged.
+        notesHeardBeforeFirstResponse:
+            agencyStage == AgencyStage.explore && _firstResponseSide != null
+            ? true
+            : null,
         listenAgainCount: _replays,
-        correctTapCount: _correctTaps,
         wrongTapCount: _wrongTaps,
         observeTapSequence: List.unmodifiable(_tapSequence),
+        observeFlightOrder: flight == null
+            ? const []
+            : List.unmodifiable(flight),
         skipped: skipped,
         leftSet: leftSet,
         missedDropDistances: List.unmodifiable(_missedDrops),
@@ -668,6 +835,8 @@ class LoudQuietGameState extends ChangeNotifier {
     _guidanceTimer?.cancel();
     _ringTimer?.cancel();
     _retryTimer?.cancel();
+    _flightTimer?.cancel();
+    _flightTimer = null;
     _stopConsidering();
   }
 

@@ -115,12 +115,25 @@ void main() {
             await _frames(t, const Duration(milliseconds: 2500));
           },
         ),
-        'explore_sparkles': (
+        // Explore's bubbles (card 231): asleep while the sounds play, then
+        // awake, then the right one popped and its instrument on the dial.
+        'explore_asleep': (AgencyStage.explore, (s, t) async {}),
+        'explore_awake': (AgencyStage.explore, (s, t) async {}),
+        'explore_popped': (
           AgencyStage.explore,
           (s, t) async {
-            for (var i = 0; i < 3; i++) {
-              s.tapInstrument(s.currentRound!.targetSide);
-            }
+            s.popBubble(s.currentRound!.targetSide);
+            await _frames(t, const Duration(milliseconds: 500));
+          },
+        ),
+        // Observe's flight onto the meter: both landed, each at its end.
+        'observe_flown': (
+          AgencyStage.observe,
+          (s, t) async {
+            s.tapInstrument(0);
+            s.tapInstrument(1);
+            s.tapArrow();
+            await _frames(t, const Duration(milliseconds: 1300));
           },
         ),
         'decide_slot': (AgencyStage.decide, (s, t) async {}),
@@ -177,7 +190,13 @@ void main() {
         // Three sounds take a third longer to play through.
         await _frames(
           tester,
-          Duration(milliseconds: scene.key.contains('x3') ? 7200 : 4800),
+          Duration(
+            milliseconds: scene.key == 'explore_asleep'
+                ? 0
+                : scene.key.contains('x3')
+                ? 7200
+                : 4800,
+          ),
         );
         await act(state, tester);
         await _frames(tester, const Duration(milliseconds: 700));

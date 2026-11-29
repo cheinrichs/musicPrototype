@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:confetti/confetti.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -10,9 +9,9 @@ import '../../../app/state/dev_settings_state.dart';
 import '../../../app/state/profile_state.dart';
 import '../../../models/agency_stage.dart';
 import '../../../models/game_status.dart';
+import '../../../ui/components/answer_bubble.dart';
 import '../../../ui/components/arc_flight.dart';
 import '../../../ui/components/continue_bar.dart';
-import '../../../ui/components/instrument_sparkle.dart';
 import '../../../ui/components/dev_setup_overlay.dart';
 import '../../../ui/components/drifting_notes.dart';
 import '../../../ui/components/drop_snap.dart';
@@ -39,8 +38,8 @@ import '../widgets/dial_needle.dart';
 /// **Built directly, not on a shared template** (card 162). Shared with
 /// High vs Low: how a set starts and ends ([GameEntry], [GameSession]), the
 /// header and caption, the character sprites, the drop slot and tick, the
-/// flight arc, the continue bar, the drifting notes. Still duplicated: the
-/// stump drawing, the instrument button, the sparkle, the confetti.
+/// flight arc, the continue bar, the drifting notes, Explore's bubbles. Still
+/// duplicated: the stump drawing and the instrument button.
 ///
 /// **No Listen Again button** (card 195): tapping either character replays
 /// the round, the character first and then the sounds.
@@ -61,8 +60,6 @@ class LoudQuietScreen extends StatefulWidget {
 class _LoudQuietScreenState extends State<LoudQuietScreen> {
   late final LoudQuietGameState _game;
   late final bool _ownsGame;
-  late final ConfettiController _confetti;
-  int _lastConfetti = 0;
   bool _showDevGate = false;
   bool _hovering = false;
 
@@ -87,7 +84,6 @@ class _LoudQuietScreenState extends State<LoudQuietScreen> {
           ladder: _devSettings().loudQuietLadder,
         );
     _game.addListener(_onChanged);
-    _confetti = ConfettiController(duration: AppAnimations.confettiBurst);
 
     // Every set starts with trial instruments OUT (see High vs Low).
     HighLowInstrument.trialsEnabled = false;
@@ -140,10 +136,6 @@ class _LoudQuietScreenState extends State<LoudQuietScreen> {
   }
 
   void _onChanged() {
-    if (_game.confettiTrigger != _lastConfetti) {
-      _lastConfetti = _game.confettiTrigger;
-      _confetti.play();
-    }
     // Once per set — the screen stays up for the full bar's beat.
     if (_game.status == GameStatus.completed && _setEndTimer == null) {
       final report = SetReport(
@@ -198,7 +190,6 @@ class _LoudQuietScreenState extends State<LoudQuietScreen> {
     _setEndTimer?.cancel();
     _game.removeListener(_onChanged);
     if (_ownsGame) _game.dispose();
-    _confetti.dispose();
     super.dispose();
   }
 
@@ -248,17 +239,6 @@ class _LoudQuietScreenState extends State<LoudQuietScreen> {
           body: const SizedBox.shrink(),
           scrollableBody: false,
         ),
-        IgnorePointer(
-          child: Align(
-            child: ConfettiWidget(
-              confettiController: _confetti,
-              blastDirectionality: BlastDirectionality.explosive,
-              shouldLoop: false,
-              numberOfParticles: 20,
-              gravity: 0.3,
-            ),
-          ),
-        ),
       ],
     );
   }
@@ -292,13 +272,63 @@ class _LoudQuietScreenState extends State<LoudQuietScreen> {
         _buildPiper(layout),
         _buildClef(layout),
         // The child's earned way on, in the one place every game puts it
-        // (Trello card 209).
+        // (Trello card 209). Gone once it has sent the instruments flying.
         if (_game.showArrow)
           Positioned.fromRect(
             rect: ContinueBar.rectFor(layout.screen, layout.insets),
             child: ContinueBar(onTap: _game.tapArrow),
           ),
+        // Explore's bubbles (card 231), one over each instrument, BOTH AT
+        // EXACTLY THE SAME HEIGHT and identical — nothing about a bubble may
+        // tell the loud one from the quiet. Over everything, to be tapped.
+        if (round != null && _game.agencyStage == AgencyStage.explore)
+          for (var side = 0; side < round.sideCount; side++)
+            if (_game.bubblesShown || _game.burstSide == side)
+              _buildBubble(layout, side, _bubbleCentreY(layout)),
       ],
+    );
+  }
+
+  /// The bubble art's size and its touch square — High vs Low's (card 231:
+  /// about 38 pt, padded to 60 pt for small fingers).
+  static const double bubbleSize = 38;
+  static const double bubbleHit = 60;
+
+  /// The bubbles' one shared height: just above the tallest instrument of
+  /// the round (both sides are the same instrument at Explore, so this
+  /// never differs by side), and clear of the top bar.
+  double _bubbleCentreY(LoudQuietLayout layout) {
+    final round = _game.currentRound!;
+    var top = double.infinity;
+    for (var side = 0; side < round.sideCount; side++) {
+      final instrument = round.instrumentOf(side);
+      final box = layout.instrumentSize * instrument.displaySizeScale;
+      final feet = layout.screen.height - layout.groundY;
+      final head = feet - box * instrument.floatFraction - box;
+      if (head < top) top = head;
+    }
+    final aboveBox = top - bubbleHit / 2;
+    final belowBar =
+        layout.insets.top + SceneLayout.topBarClearance + bubbleHit / 2;
+    return aboveBox > belowBar ? aboveBox : belowBar;
+  }
+
+  Widget _buildBubble(LoudQuietLayout layout, int side, double centreY) {
+    final x = layout.stumpAnchorX(side);
+    return Positioned(
+      key: ValueKey('lq-bubble-$side'),
+      left: x - bubbleHit / 2,
+      top: centreY - bubbleHit / 2,
+      child: AnswerBubble(
+        size: bubbleSize,
+        hitSize: bubbleHit,
+        bursting: _game.burstSide == side,
+        wiggles: _game.wigglesOf(side),
+        // Asleep until every sound has played; then all wake together. A
+        // tap on a sleeping bubble does nothing.
+        awake: _game.bubblesActive || _game.burstSide == side,
+        onPop: _game.bubblesActive ? () => _game.popBubble(side) : null,
+      ),
     );
   }
 
@@ -388,7 +418,6 @@ class _LoudQuietScreenState extends State<LoudQuietScreen> {
       layout.screen.height - layout.groundY - lift,
     );
     final playing = _game.playingIndex == side;
-    final sparkles = _game.sparkleSide == side ? _game.correctTapProgress : 0;
 
     Widget button = GestureDetector(
       key: ValueKey('lq-instrument-$side'),
@@ -409,20 +438,36 @@ class _LoudQuietScreenState extends State<LoudQuietScreen> {
               top: -box * 0.15,
               child: DriftingNotes(size: box, active: playing),
             ),
-            if (sparkles > 0)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: InstrumentSparkle(size: box, count: sparkles),
-                ),
-              ),
           ],
         ),
       ),
     );
 
+    // Observe's flight onto the meter (card 231): once this side's turn
+    // comes it is carried along the shared arc to its own end of the dial —
+    // the loud one to the loud end, the quiet one to the quiet end — and
+    // stays there until the round turns.
+    final flight = _game.observeFlightOf(side);
+    if (flight != null && flight.airborne) {
+      return ArcFlight(
+        key: ValueKey('lq-observe-flight-$side'),
+        from: feet,
+        to: layout.platform(
+          layout.slotPlatformFor(loud: side == round.loudSide),
+        ),
+        size: Size.square(box),
+        toScale: layout.placedSize / box,
+        flying: true,
+        duration: LoudQuietGameState.observeFlightStepDuration,
+        child: button,
+      );
+    }
+
+    // A correct answer flies to the asked-for end: Decide's drop, and
+    // Explore's popped bubble (card 231) once its burst has played.
     final landed =
         _game.drop == LoudQuietDrop.correct && _game.lastDropSide == side;
-    if (landed && _game.agencyStage == AgencyStage.decide) {
+    if (landed && _game.agencyStage != AgencyStage.observe) {
       return ArcFlight(
         key: ValueKey('lq-flight-$side'),
         from: feet,
@@ -430,7 +475,9 @@ class _LoudQuietScreenState extends State<LoudQuietScreen> {
         size: Size.square(box),
         toScale: layout.placedSize / box,
         flying: true,
-        duration: const Duration(milliseconds: 600),
+        duration: _game.agencyStage == AgencyStage.explore
+            ? LoudQuietGameState.bubbleFlight
+            : const Duration(milliseconds: 600),
         child: Stack(
           clipBehavior: Clip.none,
           children: [
