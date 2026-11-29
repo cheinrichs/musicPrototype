@@ -106,14 +106,8 @@ class _ReadingGateState extends State<ReadingGate> {
                           style: AppTypography.bodyLarge,
                         ),
                         const SizedBox(height: AppSpacing.sm),
-                        for (final words in puzzle.words)
-                          Text(
-                            words,
-                            style: AppTypography.bodyLarge.copyWith(
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1,
-                            ),
-                          ),
+                        for (final (i, words) in puzzle.words.indexed)
+                          _word(words, done: i < _progress),
                       ],
                     ),
                   ),
@@ -155,6 +149,39 @@ class _ReadingGateState extends State<ReadingGate> {
       ),
     );
   }
+
+  /// One written-out number. Once its numeral has been tapped (in order),
+  /// the same success tick appears beside the WORDS too (Cooper,
+  /// 2026-11-29): both halves of the pair confirm. The tick hangs in the
+  /// margin just left of the words, taking no width from them: on an SE
+  /// the longest ("SEVENTY-SEVEN") only just fits, and nothing may wrap or
+  /// shift when a tick appears.
+  Widget _word(String words, {required bool done}) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      Text(
+        words,
+        style: AppTypography.bodyLarge.copyWith(
+          fontWeight: FontWeight.w800,
+          letterSpacing: 1,
+        ),
+      ),
+      if (done)
+        const Positioned(
+          left: -(_wordTick + AppSpacing.sm),
+          top: 0,
+          bottom: 0,
+          child: Center(
+            child: PlacementTick(
+              key: ValueKey('reading-gate-word-tick'),
+              size: _wordTick,
+            ),
+          ),
+        ),
+    ],
+  );
+
+  static const double _wordTick = 22;
 
   Widget _grid(ReadingGatePuzzle puzzle) => GridView.count(
     crossAxisCount: 3,

@@ -149,6 +149,12 @@ void main() {
         ),
       );
       await _capture(tester, key, 'gate_$device');
+      // Two right taps: ticks on the numerals AND beside their words.
+      for (final n in [42, 52]) {
+        await tester.tap(find.byKey(ValueKey('reading-gate-$n')));
+        await tester.pump();
+      }
+      await _capture(tester, key, 'gate_ticked_$device');
     }, skip: _outDir.isEmpty);
   }
 }

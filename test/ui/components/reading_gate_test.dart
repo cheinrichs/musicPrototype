@@ -109,6 +109,32 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('the WORDS are ticked too, beside the right one, and go with '
+      'a wrong tap; the words never move (Cooper, 2026-11-29)', (tester) async {
+    await open(tester, puzzle);
+    const wordTick = ValueKey('reading-gate-word-tick');
+    Finder tickBy(String words) => find.descendant(
+      of: find
+          .ancestor(of: find.text(words), matching: find.byType(Stack))
+          .first,
+      matching: find.byKey(wordTick),
+    );
+    final before = tester.getTopLeft(find.text('FORTY-TWO'));
+    await tester.tap(find.byKey(const ValueKey('reading-gate-42')));
+    await tester.pump();
+    expect(tickBy('FORTY-TWO'), findsOneWidget);
+    expect(tickBy('FIFTY-TWO'), findsNothing);
+    expect(tester.getTopLeft(find.text('FORTY-TWO')), before);
+    await tester.tap(find.byKey(const ValueKey('reading-gate-52')));
+    await tester.pump();
+    expect(find.byKey(wordTick), findsNWidgets(2));
+    expect(tickBy('NINETY-SIX'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('reading-gate-50')));
+    await tester.pump();
+    expect(find.byKey(wordTick), findsNothing);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('the last tick shows before the gate opens', (tester) async {
     final results = await open(tester, puzzle);
     for (final n in [42, 52, 96]) {
