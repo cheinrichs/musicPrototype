@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ear_trainer/audio/voice_line.dart';
@@ -36,6 +37,60 @@ void main() {
         VoiceLine.giveMeHigh45.assetPath,
         'assets/audio/voice/giveMeHigh45.mp3',
       );
+    });
+  });
+  group('the 2026-11 batch (tool/voice_batches/2026-11.json)', () {
+    final manifest =
+        jsonDecode(File('tool/voice_batches/2026-11.json').readAsStringSync())
+            as Map<String, dynamic>;
+    final lines = (manifest['lines'] as List).cast<Map<String, dynamic>>();
+    final keys = [for (final l in lines) l['key'] as String];
+
+    test('42 lines, each key once, each with its mp3 and the line it says', () {
+      expect(lines, hasLength(42));
+      expect(keys.toSet(), hasLength(keys.length));
+      for (final l in lines) {
+        expect(
+          File('assets/audio/voice/${l['key']}.mp3').existsSync(),
+          isTrue,
+          reason: '${l['key']} has no mp3',
+        );
+        expect(l['source'], isNotEmpty);
+        expect(l['text'], isNotEmpty);
+      }
+    });
+
+    test('the two misspelled duplicates are excluded, not imported a second '
+        'time under another key', () {
+      final excluded = (manifest['excluded'] as Map).keys;
+      expect(excluded, hasLength(2));
+      for (final name in excluded) {
+        expect(name, contains('[enthusiam]'));
+        expect(lines.where((l) => l['source'] == name), isEmpty);
+      }
+      expect(
+        lines.where((l) => (l['source'] as String).contains('[enthusiam]')),
+        isEmpty,
+      );
+    });
+
+    test('no batch key reuses an existing VoiceLine\'s file', () {
+      final existing = {for (final v in VoiceLine.values) v.name};
+      expect(keys.where(existing.contains), isEmpty);
+    });
+
+    test('every voice mp3 has a mouth envelope', () {
+      final env =
+          (jsonDecode(
+                    File(
+                      'assets/audio/voice/envelopes.json',
+                    ).readAsStringSync(),
+                  )
+                  as Map<String, dynamic>)['lines']
+              as Map<String, dynamic>;
+      for (final k in keys) {
+        expect(env.containsKey(k), isTrue, reason: '$k has no envelope');
+      }
     });
   });
 }

@@ -10,6 +10,40 @@ instrument, so "put me on the high one" read backwards; the recording
 itself already said "give me the high one," so only the enum/asset names
 needed to catch up. See lib/audio/voice_line.dart's doc comments.)
 
+## 2026-11: the bubble and agency lines (42)
+
+Cooper's 42 lines for the voice-line Doc (bubbles, A0/A1/A2 prompts,
+ordering, reactive lines, sign-offs, stall nudges, celebrations), in
+`tool/voice_batches/2026-11.json`. **That file is the mapping**: asset key
+(the mp3 name here, and the `VoiceLine` member it will become) -> the
+delivered filename -> the line as spoken. Keys are prefixed `hl`/`lq` for
+High vs Low / Loud or Quiet; the eight shared lines have none. Imported
+with:
+
+    python3 -E tool/build_voice_lines.py --manifest tool/voice_batches/2026-11.json \
+        --batch-dir "<the voice_lines_incoming folder>" --apply --limit-to-target
+
+- The folder held 44 WAVs: two were misspelled first copies
+  (`[enthusiam]`) Cooper re-sent renamed, sha256-identical to the
+  renamed ones. They are listed under `excluded` with that reason; the
+  script refuses to write anything unless every WAV in the folder is
+  either imported or excluded, so a duplicate cannot slip in twice.
+- **Levels.** Delivered at -23.1 to -13.8 LUFS (9.3 LU apart). Now
+  -19.26 to -18.91 as encoded, level with the 23 earlier lines (-19.0 to
+  -19.2 encoded; the -18.6 target is pre-encode and the 64k encode takes
+  ~0.5 LU off every line alike).
+- **Rule 13** (Cooper: loud and soft live in the delivery, never the
+  recording level). Piper's whispered "Pop the bubble on the quiet one"
+  came in 4.5 LU under the set, with its spoken opening already near full
+  scale, so gain alone could not lift it. It, and two lines that were
+  0.5-0.9 LU short, were peak-limited (`normalize_loudness.peak_limit`:
+  a slow gain, no pitch or timing change): the whisper line by up to
+  3.3 dB on its loud opening phrase, the other two by under 1 dB.
+- Two High vs Low lines the Doc strikes through were recorded anyway
+  (`hlClefPopHigh`, `hlPiperPopLow`). Imported; not wired unless Cooper
+  wants them.
+- Not yet `VoiceLine` members: wiring them is the next step.
+
 ## 2026-09-07: the 4-5 and 6-7 age bands
 
 Seventeen new lines (Trello card "Voice clips for the next age band of
