@@ -145,6 +145,10 @@ UPLOAD_TO_VOICE_LINE = {
     "49600543-Clef_And_ooh_That_one_sounds_high.wav": "clefSaysHighSecond",
     "735c4610-Piper_That_one_sounds_low.wav": "piperSaysLow",
     "e7fdf169-Piper_and_that_one_sounds_low.wav": "piperSaysLowSecond",
+    # ⚠️ RETIRED-UNUSED 2026-11-29 (age bands out of the MVP): the nine
+    # 4-5 / 6-7 non-nudge lines below are no longer VoiceLine members.
+    # Files kept; see assets/audio/voice/README.md. The four tryAgain*
+    # band nudges are still live in the shared nudge pool.
     # 4-5, genuinely new lines (distinct wording from 2-3's).
     "c67a7147-Clef_Which_one_sounds_high.wav": "listenForHigh45",
     "8cf3f012-Piper_Which_one_sounds_low.wav": "listenForLow45",

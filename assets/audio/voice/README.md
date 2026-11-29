@@ -10,6 +10,39 @@ instrument, so "put me on the high one" read backwards; the recording
 itself already said "give me the high one," so only the enum/asset names
 needed to catch up. See lib/audio/voice_line.dart's doc comments.)
 
+## Retired-unused, 2026-11-29: the age-band lines
+
+**Age bands are out of the MVP** (Cooper, 2026-11-29: "i think age bands
+should be removed from mvp for now"). One canonical script for every
+child, varied by delivery, never vocabulary. The quiz still asks a
+child's age and Settings shows it; nothing reads it.
+
+These nine recordings (2026-09-07 batch, below) were never wired and now
+never will be under the MVP. **Kept, not deleted**, so nothing has to be
+re-recorded if bands come back. They are no longer `VoiceLine` members;
+the mapping from upload to file is still in `tool/build_voice_lines.py`.
+
+| File | Band | Line |
+|---|---|---|
+| `listenForHigh45.mp3` | 4-5 | Clef, "Which one sounds high?" |
+| `listenForLow45.mp3` | 4-5 | Piper, "Which one sounds low?" |
+| `giveMeHigh45.mp3` | 4-5 | Clef, "Can you give me the high one?" |
+| `giveMeLow45.mp3` | 4-5 | Piper, "Can you give me the low one?" |
+| `clefSaysHigher67.mp3` | 6-7 | Clef, "That note's higher." |
+| `piperSaysLower67.mp3` | 6-7 | Piper, "That one's lower." |
+| `piperSaysLower67Second.mp3` | 6-7 | Piper, "And that one's lower." |
+| `listenForLower67.mp3` | 6-7 | Piper, "Listen for the lower note." |
+| `whichIsLower67.mp3` | 6-7 | Piper, "Which note is lower?" |
+
+⚠️ **The other four band recordings are NOT unused**: `tryAgainClef45`,
+`tryAgainPiper45`, `tryAgainPiper67` and `tryAgainPiper8plus` play today,
+for every child of any age, in the rotating wrong-answer nudge pool
+(`lib/games/shared/nudges.dart`, card 151) beside `tryAgainClef`/
+`tryAgainPiper`. No age picks between them. The Doc retires that whole
+"nearly / so close" set in favour of "Hmm" (now recorded: `clefHmm`,
+`piperHmm`); the six leave the pool when "Hmm" is wired, and are marked
+retired then.
+
 ## 2026-11: the bubble and agency lines (42)
 
 Cooper's 42 lines for the voice-line Doc (bubbles, A0/A1/A2 prompts,

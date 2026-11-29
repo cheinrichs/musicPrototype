@@ -8,15 +8,11 @@ import '../../../models/round_order.dart';
 import 'high_low_instrument.dart';
 import 'high_low_prompt.dart';
 
-/// The age band this build currently targets. Not yet a real, selectable
-/// field anywhere in the app — [AgencyStage]'s doc comment notes the A0-A2
-/// ladder implemented so far is "for the 2-3 age band" specifically; final
-/// age-band boundaries are explicitly still undecided (see
-/// docs/product/LEARNING_ARCHITECTURE.md's "still open" list). Recorded
-/// here as a constant, not invented UI, until that's settled.
-const String kCurrentAgeBand = '2-3';
-
-const int _reportSchemaVersion = 1;
+/// 2 (2026-11-29): `session.ageBand` removed. It was a constant ('2-3')
+/// stamped on every report whatever the child's age, so a report claimed
+/// an age band nothing in the game used. Age bands are out of the MVP
+/// (Cooper, 2026-11-29).
+const int _reportSchemaVersion = 2;
 
 /// A note as played on one side of the round: which instrument, and the
 /// real sounding MIDI pitch its sample plays at — there's no separate
@@ -87,7 +83,6 @@ class RoundReport {
   final ConceptTier conceptTier;
   final AgencyStage agencyStage;
   final RoundOrder roundOrder;
-  final String ageBand;
 
   final int roundNumber;
   final int totalRounds;
@@ -108,7 +103,6 @@ class RoundReport {
     required this.left,
     required this.right,
     required this.response,
-    this.ageBand = kCurrentAgeBand,
   });
 
   /// Which side is the higher real sounding pitch — what
@@ -123,7 +117,6 @@ class RoundReport {
       'conceptTier': conceptTier.name,
       'agencyStage': agencyStage.name,
       'roundOrder': roundOrder.name,
-      'ageBand': ageBand,
     },
     'round': {
       'roundNumber': roundNumber,

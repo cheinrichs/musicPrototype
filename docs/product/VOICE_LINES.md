@@ -23,7 +23,23 @@ both the design and the build record.
 
 Update this file in the same commit as any line that is recorded, wired, unwired or retired.
 
-Status checked against the code on 2026-11-20.
+Status checked against the code on 2026-11-29.
+
+## ⚠️ One script, no age bands (Cooper, 2026-11-29)
+
+**Age bands are out of the MVP.** There is ONE canonical script for every child, varied by
+DELIVERY (pace, warmth, the whisper), never by vocabulary. Nothing in the build picks a line,
+level or game by age. The setup quiz still asks the age and Settings still shows it (it costs
+nothing and may be wanted later), but no code reads it; a round report no longer claims one
+(schema 2). The nine recorded band lines are retired-unused (see Retired, below).
+
+## ⚠️ 2026-11-29: all 42 lines of the Doc are recorded, NOT YET WIRED
+
+Cooper's 2026-11 batch covers every line in the Doc (both games, A0/A1/A2, ordering, "Hmm",
+both stall nudges, the four celebrations) plus the two struck-through High vs Low "after"
+lines. Imported as `assets/audio/voice/<key>.mp3`; the mapping from each key to its delivered
+file and its line is `tool/voice_batches/2026-11.json`. They are files only: no enum member,
+no call site yet. The tables below describe what plays TODAY, until wiring replaces them.
 
 ---
 
@@ -53,7 +69,9 @@ shared nudges and giggles above (`lib/games/loud_quiet/state/loud_quiet_game_sta
 
 ---
 
-## To record (none recorded, none wired, no enum member yet)
+## Recorded 2026-11 (see above), not wired yet
+
+The list below was the recording brief; every role in it now has a take.
 
 Wording: the Google Doc. This is the list by role, so nothing is missed when recording
 resumes.
@@ -114,12 +132,14 @@ before, per card 210.
 | "That one was the soft one, have another listen" and that set | Wrong-answer commentary | none | no |
 | `putClefOnLow.mp3` | Misnamed: Clef never owns low | none (renamed long ago, commit `4c49ceb`) | no |
 
-**Recorded but never wired, now outside the doc:** the band variants `listenForHigh45`,
+**Age-band lines, RETIRED-UNUSED 2026-11-29** (age bands out of the MVP): `listenForHigh45`,
 `listenForLow45`, `giveMeHigh45`, `giveMeLow45`, `clefSaysHigher67`, `piperSaysLower67`,
-`piperSaysLower67Second`, `listenForLower67`, `whichIsLower67`, `tryAgainClef45`,
-`tryAgainPiper45`, `tryAgainPiper67`, `tryAgainPiper8plus`. The doc keeps tone the same across
-age bands and names only two vocabulary changes (2–3 "big/little", 8+ shorter prompts), so
-none of these match it. They stay as files until the recording pass decides.
+`piperSaysLower67Second`, `listenForLower67`, `whichIsLower67`. Never wired; no longer
+`VoiceLine` members; the files stay (`assets/audio/voice/README.md` records each).
+
+⚠️ **Not unused:** the four band nudges `tryAgainClef45`, `tryAgainPiper45`, `tryAgainPiper67`,
+`tryAgainPiper8plus` play today for every child in the rotating nudge pool, with no age
+choosing among them. They go with the rest of the "nearly" set when "Hmm" is wired.
 
 ---
 

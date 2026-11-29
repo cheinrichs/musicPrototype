@@ -83,7 +83,12 @@ void main() {
     expect(json['build'], build.toJson());
     expect(json['session']['conceptTier'], 't3');
     expect(json['session']['agencyStage'], 'decide');
-    expect(json['session']['ageBand'], kCurrentAgeBand);
+    expect(
+      json['session'].containsKey('ageBand'),
+      isFalse,
+      reason: 'age bands are out of the MVP: a report must not claim one',
+    );
+    expect(json['reportSchemaVersion'], 2);
     expect(json['round']['roundNumber'], 3);
     expect(json['round']['left']['instrument'], 'tuba');
     expect(

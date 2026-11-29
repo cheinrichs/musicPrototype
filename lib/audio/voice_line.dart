@@ -3,25 +3,14 @@ import 'spoken_line.dart';
 /// Spoken lines used by the agency-staged games (Trello card 91).
 /// [AudioController.playVoiceLine] silently no-ops on a missing asset
 /// (same fallback the Sound Playground uses for missing instrument
-/// clips) — a real gap right now, not just a hypothetical one: several
-/// 6-7-band lines below have no recording yet (see each one's doc
-/// comment) and simply aren't referenced anywhere until they arrive. The
-/// on-screen caption no longer transcribes these lines (see [isPiper]'s
+/// clips). The on-screen caption no longer transcribes these lines (see [isPiper]'s
 /// doc comment), so a missing recording is otherwise silent.
 ///
-/// **No age-band selector exists anywhere in the app yet** (see
-/// `round_report.dart`'s `kCurrentAgeBand` doc comment) — every line
-/// below is real, recorded and gain-normalized, but only the
-/// original ten (the 2-3/4-5-shared set) are actually wired into
-/// [HighLowGameState]'s round flow today. The rest exist so the *data*
-/// is complete and correct ahead of a future age-band picker — that
-/// picker is its own separate, unstarted epic (Trello card PqqgLOwF),
-/// and the voice-lines card itself already treats which lines get
-/// *played when* as someone else's job (a rotating nudge pool is a
-/// separate card, whether 8+ exists at all is a separate open question)
-/// — the same shape as `ConceptTier`'s T5-T8 landing ahead of a
-/// three-note screen, which Cooper did confirm explicitly for that case
-/// (see that enum's class doc).
+/// **No age bands (Cooper, 2026-11-29: out of the MVP).** One canonical
+/// script for every child, varied by delivery, never vocabulary. The quiz
+/// still asks a child's age and Settings shows it, but nothing reads it:
+/// no line, level or game changes with it. The nine band variants once
+/// listed below are retired (see the note after [giveMeLow]).
 ///
 /// Re-recorded 2026-09-04/05: nine lines replacing the original
 /// placeholder takes, plus one ([listenForLow]) filled from an earlier,
@@ -42,16 +31,10 @@ import 'spoken_line.dart';
 /// - **"Note", not "pitch"**, from 6-7 on — a note is a thing that just
 ///   played; pitch is one more abstraction at the moment a child is
 ///   trying to listen.
-/// - **The wrong-drop nudges below ([tryAgainClef]/[tryAgainPiper] and
-///   their band-suffixed siblings) are not wired into a rotating pool**
-///   — that's a separate, not-yet-built card (Trello KmufGcge, "Shared
-///   rotating nudge pool instead of one line per band"). [HighLowGameState]
-///   still always plays the fixed 2-3/4-5-shared [tryAgainClef]/
-///   [tryAgainPiper] today.
-/// - **8+ has exactly one line below** ([tryAgainPiper8plus]), because
-///   every other 8+ script collapsed into its 6-7 equivalent once the
-///   above two changes applied — see Trello card X0CCvmVb, "Does
-///   High/Low need an 8+ band at all?" (open, not this card's call).
+/// - **The wrong-answer nudges** (`SharedVoiceLine.tryAgainClef`/
+///   `tryAgainPiper` and the four recorded for other
+///   bands) rotate in one pool for EVERY child (`NudgePool`, card 151):
+///   no age decides which plays.
 ///
 /// All lines are gain-normalized together to their own target, separate
 /// from the note library (see tool/build_voice_lines.py — cross-batch
@@ -132,75 +115,15 @@ enum VoiceLine implements SpokenLine {
   /// near the tree's base, close to where she now stands, so a future
   /// "bring the low one down here by me" would still hold together
   /// spatially.
-  giveMeLow,
+  giveMeLow;
 
-
-
-  // ---- 4-5 band: "asking rather than instructing" (genuinely new
-  // wording from here down — the A0 pair above is shared, not repeated
-  // per band; see the class doc) ----
-
-  /// 4-5's Participate (A1) prompt for the higher one — a question
-  /// rather than an instruction ("Which one sounds high?"), the one real
-  /// change 4-5 makes over 2-3's [listenForHigh].
-  listenForHigh45,
-
-  /// 4-5's Participate (A1) prompt for the lower one — Piper's
-  /// equivalent of [listenForHigh45] ("Which one sounds low?").
-  listenForLow45,
-
-  /// 4-5's Trigger (A2) prompt for the higher one — asks rather than
-  /// instructs ("Can you give me the high one?"), unlike 2-3's
-  /// [giveMeHigh].
-  giveMeHigh45,
-
-  /// 4-5's Trigger (A2) prompt for the lower one — Piper's equivalent of
-  /// [giveMeHigh45] ("Can you give me the low one?").
-  giveMeLow45,
-
-
-
-  // ---- 6-7 band: comparative form ("higher"/"lower" rather than
-  // "high"/"low") and "note" rather than "pitch". Clef's A1, A2, and
-  // nudge are not recorded yet (see the checklist on Trello card
-  // HxssyHLz) — only Clef's A0 first-note line exists so far. ----
-
-  /// 6-7's Observe (A0) narration for the higher instrument, first note
-  /// of the pair ("That note's higher."). The second-note "and..."
-  /// continuation (see [piperSaysLowSecond]'s doc comment for the
-  /// pattern) has no recording yet — [HighLowGameState]'s Observe intro
-  /// always needs both a first- and second-note line for whichever
-  /// character narrates second, so this alone isn't enough to wire 6-7's
-  /// Observe stage in even once an age-band selector exists.
-  clefSaysHigher67,
-
-  /// 6-7's Observe (A0) narration for the lower instrument, first note
-  /// of the pair ("That one's lower.").
-  piperSaysLower67,
-
-  /// 6-7's Observe (A0) narration for the lower instrument, second note
-  /// of the pair ("And that one's lower.") — see [piperSaysLowSecond]'s
-  /// doc comment for the first/second pattern.
-  piperSaysLower67Second,
-
-  /// 6-7's Participate (A1) prompt for the lower one ("Listen for the
-  /// lower note.") — comparative form, and "note" rather than "pitch"
-  /// (see the class doc). Clef's equivalent ("Listen for the higher
-  /// note.") has no recording yet.
-  listenForLower67,
-
-  /// 6-7's Trigger (A2) prompt for the lower one — a question, not an
-  /// imperative ("Which note is lower?"): 6-7 asks the child to judge
-  /// rather than asking to be handed something, unlike [giveMeLow]/
-  /// [giveMeLow45]'s "give me the low one" framing at the younger bands.
-  /// Clef's equivalent ("Which note is higher?") has no recording yet.
-  whichIsLower67;
-
-
-  // ---- 8+: see the class doc for why this is the only 8+-specific
-  // line — everything else collapsed into its 6-7 equivalent. ----
-
-
+  // AGE BANDS ARE OUT OF THE MVP (Cooper, 2026-11-29): one canonical
+  // script, varied by DELIVERY, not vocabulary. The nine band lines that
+  // stood here (listenForHigh45, listenForLow45, giveMeHigh45, giveMeLow45,
+  // clefSaysHigher67, piperSaysLower67, piperSaysLower67Second,
+  // listenForLower67, whichIsLower67) were never wired and are no longer
+  // members; their recordings stay in assets/audio/voice/, marked
+  // retired-unused in that folder's README.
 
   @override
   String get assetName => name;
@@ -234,14 +157,5 @@ enum VoiceLine implements SpokenLine {
     VoiceLine.listenForLow => true,
     VoiceLine.giveMeHigh => false,
     VoiceLine.giveMeLow => true,
-    VoiceLine.listenForHigh45 => false,
-    VoiceLine.listenForLow45 => true,
-    VoiceLine.giveMeHigh45 => false,
-    VoiceLine.giveMeLow45 => true,
-    VoiceLine.clefSaysHigher67 => false,
-    VoiceLine.piperSaysLower67 => true,
-    VoiceLine.piperSaysLower67Second => true,
-    VoiceLine.listenForLower67 => true,
-    VoiceLine.whichIsLower67 => true,
   };
 }

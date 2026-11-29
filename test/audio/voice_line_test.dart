@@ -34,8 +34,8 @@ void main() {
     test('assetPath is named after the enum value directly, in '
         'assets/audio/voice/', () {
       expect(
-        VoiceLine.giveMeHigh45.assetPath,
-        'assets/audio/voice/giveMeHigh45.mp3',
+        VoiceLine.giveMeHigh.assetPath,
+        'assets/audio/voice/giveMeHigh.mp3',
       );
     });
   });
