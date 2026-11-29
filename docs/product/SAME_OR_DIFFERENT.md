@@ -29,6 +29,12 @@ carried by the note animations on that side, not by the sound itself.
 Stereo panning (the audio engine supports it) would reinforce it. That is
 Cooper's call, and it is not in the spec.
 
+## ⚠️ The difficulty ladder: `MATCHING_GROVE_SPEC.md` §13 (Cooper, 2026-11-29)
+
+Six tiers, three notes throughout (contour then interval; last note then middle), with
+half the trials identical and pair timing identical by construction. Authoritative there;
+not repeated here. The cross-instrument idea is card 235, a separate game.
+
 ## ⚠️ Cooper's amendments to the spec (2026-11-14), which override it
 
 ### A1. DECIDE USES TWO STUMPS, NOT THREE (replaces spec §5 "Decide layout")

@@ -2,6 +2,10 @@
 
 **Author: Cooper. Supplied 2026-11-14. This is the authoritative design for Same vs Different / Matching.**
 
+> **Amended 2026-11-29 (Cooper): §13 below is the AUTHORITATIVE difficulty ladder.** It
+> replaces §10's illustrative examples. Cooper's text above is otherwise unedited; his
+> 2026-11-14 layout amendments live in `SAME_OR_DIFFERENT.md`.
+
 Game: Same vs. Different / Matching
 Environment: The Matching Grove
 Primary skill: Auditory discrimination — recognizing whether two short melodies are identical or different
@@ -240,3 +244,89 @@ Treat as considerations rather than finalized requirements:
 The core visual metaphor, layout concepts and agency progression described above are the agreed design direction.
 
 **Important: preserve existing SongStone architecture and agency/difficulty systems where possible. Treat this specification as the intended game design, not as a request to replace existing implementation patterns without reviewing them first.**
+
+---
+
+## 13. The difficulty ladder (AUTHORITATIVE — Cooper, 2026-11-29)
+
+**Approved by Cooper, 2026-11-29: "i like your ladder and think we should move forward
+with that." Settled the same day: "3 notes is the amount to keep."** Not built yet: the
+Grove itself is still being scoped. Recorded here so it does not live only in chat.
+
+### Six tiers, three notes at every tier
+
+Two axes: **WHAT** changes (the contour, or one interval with the contour kept) and
+**WHERE** it changes (the last note, or the middle note).
+
+| Tier | What changes | Where |
+|---|---|---|
+| T1 | the **contour** (the up/down shape), with wide intervals | the **last** note |
+| T2 | the contour | the **middle** note |
+| T3 | contour the SAME; **one interval differs** | the last note |
+| T4 | contour the same; one interval differs | the middle note |
+| T5 | contour the same; a **small** interval difference | the last note |
+| T6 | contour the same; a small interval difference | the middle note |
+
+Each tier also has its "same" trials (guard 1, below): the ladder describes how hard the
+DIFFERENT pairs are.
+
+### ⚠️ The order is not arbitrary. Do not rearrange it for convenience.
+
+- **Contour before interval.** Young children encode a melody's up-down shape long before
+  they encode exact intervals; a contour change is the most audible difference there is.
+- **Last note before middle.** Auditory memory decays across a sequence: a change at the end
+  is freshest, a change in the middle is hardest to catch.
+- **⚠️ It follows Cooper's zigzag rule: one new demand per step, relaxing another as one is
+  added.** T3 adds "no contour cue" and relaxes position back to the last note; T5 adds
+  "small interval" and relaxes position again. Keep that alternation if tiers are ever added.
+
+### ⚠️ Length is not a difficulty axis, and must not become one
+
+**Three notes at every tier.** Five-note melodies were considered and rejected:
+
+- a three-year-old holds about three items in auditory memory, so longer melodies measure
+  MEMORY rather than HEARING, the wrong thing for an ear-training app;
+- a longer melody also confounds two things at once: more to hold, AND a smaller proportional
+  change.
+
+Longer sequences are reserved for the oldest children only, if ever, and never as a step on
+this ladder.
+
+### ⚠️ Two guards that must be built in, not remembered
+
+1. **HALF THE TRIALS ARE GENUINELY IDENTICAL, randomised.** Otherwise a child learns to answer
+   "different" every time and wins without listening. (Randomised per trial, so "same" and
+   "different" cannot be predicted from the order either.)
+2. **BOTH MELODIES OF A PAIR ARE RENDERED WITH IDENTICAL TIMING:** the same note durations,
+   the same spacing, the same levels. If one melody has even slightly uneven rhythm, a child
+   can tell the two apart without hearing a single pitch. **The same leakage channel as
+   Bright & Dark's chord timing (card 232); it has now come up twice in design.** So the
+   melody renderer must make identical timing STRUCTURAL:
+   - one rhythm template per pair, used for both melodies, so the two CANNOT differ in timing;
+   - each sample aligned on its own measured onset, not its file start (where the sound
+     starts varies across one instrument's samples by up to 81 ms on flute, 52 ms on
+     xylophone; card 232);
+   - each note's level set from the sample library's normalised level, never per melody;
+   - a "same" pair is literally the same rendered audio, played twice;
+   - verified by measurement in tests (onset positions, durations, levels), never by ear.
+
+   ⚠️ Not the old prototype's method: `lib/games/same_different/` plays notes one at a time
+   with app timers (`Future.delayed`), whose jitter alone can make two identical melodies
+   sound different.
+
+### Still to set when it is built (Cooper's ear)
+
+- The interval sizes behind "wide" (T1), "differs" (T3/T4) and "small" (T5/T6), in semitones.
+- Note length, spacing and tempo: one template, the same at every tier.
+- Per-instrument limits: guitar's two missing notes (A3, A♯4), tuba's four usable notes,
+  the electric guitar's 17 notes three semitones apart, bells' 13 notes (see
+  `SAME_OR_DIFFERENT.md`, "Cards against audio"). An instrument that cannot build a tier's
+  pairs is left out of that tier, never given a degraded pair (as on High vs Low).
+
+### Not a Grove tier: card 235
+
+**The same melody on two DIFFERENT instruments is a separate game, not a step on this
+ladder:** Trello card 235, "Is it the same tune?",
+<https://trello.com/c/DBSp8v93>, marked DO NOT BUILD. Asking a four-year-old whether a
+flute melody and a piano melody are "the same" needs an abstraction (same tune, different
+sound) they may not have yet. Within a Grove trial both melodies are always one instrument.
