@@ -81,6 +81,54 @@ void main() {
     expect(DynamicLadder.poolFor(3), isNot(contains(HighLowInstrument.bells)));
   });
 
+  group('the electric guitar: LIVE (Cooper, 2026-11-29)', () {
+    test('in every pool with trials OFF, as a child plays; the xylophone '
+        'is still not', () {
+      HighLowInstrument.trialsEnabled = false;
+      expect(HighLowInstrument.electricGuitar.isTrial, isFalse);
+      expect(HighLowInstrument.xylophone.isTrial, isTrue);
+      expect(
+        HighLowInstrument.inPlay,
+        contains(HighLowInstrument.electricGuitar),
+      );
+      expect(
+        DynamicLadder.poolFor(2),
+        contains(HighLowInstrument.electricGuitar),
+      );
+    });
+
+    test('a child\'s High vs Low T3 and T4 really deal acoustic against '
+        'electric, either one the higher', () {
+      HighLowInstrument.trialsEnabled = false;
+      final generator = PromptGenerator(random: math.Random(11));
+      for (final tier in [ConceptTier.t3, ConceptTier.t4]) {
+        final higher = <HighLowInstrument>{};
+        for (var i = 0; i < 3000; i++) {
+          final p = generator.generatePrompt(
+            promptNumber: i,
+            tier: tier,
+            targetDirection: PitchDirection.higher,
+          );
+          final pair = {p.firstInstrument, p.secondInstrument};
+          if (pair.containsAll(const {
+            HighLowInstrument.guitar,
+            HighLowInstrument.electricGuitar,
+          })) {
+            higher.add(
+              p.firstMidi > p.secondMidi
+                  ? p.firstInstrument
+                  : p.secondInstrument,
+            );
+          }
+        }
+        expect(higher, {
+          HighLowInstrument.guitar,
+          HighLowInstrument.electricGuitar,
+        }, reason: '$tier: the pair must occur, and with either guitar on top');
+      }
+    });
+  });
+
   group('the xylophone: a TRIAL instrument, dev profile only', () {
     tearDown(() => HighLowInstrument.trialsEnabled = false);
 

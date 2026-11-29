@@ -195,8 +195,9 @@ enum HighLowInstrument {
   // this goes to 0.75.
   xylophone('xylophone', 'xylophone', 65, 108, displaySizeScale: 0.6),
 
-  // ⚠️ A TRIAL INSTRUMENT: DEV PROFILE ONLY, like the xylophone, so Cooper
-  // hears it in a round before a child does (2026-11-20). Karoryfer's
+  // LIVE (Cooper, 2026-11-29: "let's make electric guitars live"). Was a
+  // dev-profile trial from 2026-11-20 so he heard it in a round first; he
+  // approved it by ear. Karoryfer's
   // Emilyguitar (CC0), a solid-body electric; Cooper's three-variant
   // sheet (Strat / Les Paul / Tele). A DISTINCT instrument from [guitar]
   // (the acoustic), never a variant of it.
@@ -333,8 +334,9 @@ enum HighLowInstrument {
       count >= 3 ? const [0, 1, 2] : const [0, 2];
 
   /// Whether this is a trial instrument — playable only on the dev profile,
-  /// behind the dev gate. See [inPlay].
-  bool get isTrial => this == xylophone || this == electricGuitar;
+  /// behind the dev gate. See [inPlay]. Only the xylophone now: the
+  /// electric guitar went live 2026-11-29.
+  bool get isTrial => this == xylophone;
 
   /// Whether trial instruments join the rounds. Set at the start of a set:
   /// true ONLY on the dev profile with the dev gate's trial switch on, so a

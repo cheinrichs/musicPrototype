@@ -3,8 +3,10 @@
 ✅ **APPROVED BY EAR** (Cooper, 2026-11-20, hearing E2, C4, A4 and C6:
 "those electric guitars sound good to me").
 
-✅ **IN USE AS A TRIAL INSTRUMENT** (2026-11-20): `HighLowInstrument.electricGuitar`,
-dev profile only (the dev gate's "Trials" switch), with Cooper's
+✅ **LIVE FOR CHILDREN** (Cooper, 2026-11-29: "let's make electric guitars live").
+`HighLowInstrument.electricGuitar` is no longer a trial: it is in every child's
+High vs Low and Loud or Quiet pool, and pairs with the acoustic `guitar` in High
+vs Low's two-instrument levels. (It was a dev-profile trial from 2026-11-20.) With Cooper's
 three-variant sheet `electricguitar_x3.png`. The folder is registered in
 `pubspec.yaml`. Loud or Quiet plays D♯4; clipping room +1.0 dB; median
 ring 1580 ms (one strike in the intro).

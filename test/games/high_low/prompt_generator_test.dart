@@ -425,7 +425,13 @@ void main() {
             final minCounts = <String, Map<HighLowInstrument, int>>{};
             final sampleCounts = <String, int>{};
 
-            for (var i = 0; i < 3000; i++) {
+            // 9000, not 3000: some legal pairs are rare at one end by
+            // range, not by bug — guitar tops guitar+oboe in ~6% of T7
+            // rounds (measured over 60,000, the same before and after the
+            // electric guitar went live) — and once the electric joined
+            // the pool, 3000 draws gave that pair only 94 rounds, too few
+            // to be sure of seeing a 6% outcome.
+            for (var i = 0; i < 9000; i++) {
               final prompt = generator.generatePrompt(
                 promptNumber: i,
                 tier: tier,
