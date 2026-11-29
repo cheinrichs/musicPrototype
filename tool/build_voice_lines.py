@@ -58,6 +58,15 @@ Usage:
     python3 tool/build_voice_lines.py --file "/path/to/new_take.wav" \\
         --voice-line listenForLow --apply
 
+    # A whole batch from its manifest (tool/voice_batches/), which maps
+    # each clean asset key to its delivered filename and line, and lists
+    # any WAV in the folder deliberately left out. Refuses to write if the
+    # folder and the manifest disagree. --limit-to-target peak-limits any
+    # line gain alone can't bring to the target (rule 13; see
+    # normalize_loudness.peak_limit):
+    python3 -E tool/build_voice_lines.py --manifest tool/voice_batches/2026-11.json \\
+        --batch-dir "/path/to/voice_lines_incoming" --apply --limit-to-target
+
     # Measure without writing anything (omit --apply) to sanity-check a
     # new file's own headroom ceiling against the standing target before
     # committing to it — see the WARNING this prints if the file can't
@@ -182,11 +191,52 @@ def resolve_targets(args) -> list[tuple[Path, str]]:
     return found
 
 
+def resolve_manifest(manifest_path: Path, batch_dir: Path) -> list[tuple[Path, str]]:
+    """Returns [(source_path, asset_key), ...] from a batch manifest (see
+    tool/voice_batches/), refusing to run unless the folder and the
+    manifest agree exactly: every WAV in the folder is either imported or
+    listed as excluded with a reason, every listed source exists, and no
+    key repeats. That is what stops a duplicate (2026-11: two misspelled
+    copies Cooper re-sent renamed) being wired twice under two keys."""
+    import json
+    import unicodedata
+    nfc = lambda s: unicodedata.normalize("NFC", s)
+    m = json.loads(manifest_path.read_text())
+    lines = m["lines"]
+    excluded = {nfc(k) for k in m.get("excluded", {})}
+    keys = [line["key"] for line in lines]
+    dupes = sorted({k for k in keys if keys.count(k) > 1})
+    if dupes:
+        raise SystemExit(f"repeated keys in {manifest_path.name}: {dupes}")
+    listed = {nfc(line["source"]) for line in lines}
+    if listed & excluded:
+        raise SystemExit(f"both imported and excluded: {sorted(listed & excluded)}")
+    present = {
+        nfc(str(p.relative_to(batch_dir)))
+        for p in batch_dir.rglob("*.wav") if not p.name.startswith("._")
+    }
+    unaccounted = sorted(present - listed - excluded)
+    missing = sorted(listed - present)
+    if unaccounted or missing:
+        raise SystemExit(
+            "the folder and the manifest disagree — nothing written.\n"
+            f"  in the folder, not in the manifest: {unaccounted}\n"
+            f"  in the manifest, not in the folder: {missing}")
+    print(f"{len(lines)} lines to import; {len(excluded)} excluded "
+          f"({len(present)} WAVs in the folder).")
+    return [(batch_dir / line["source"], line["key"]) for line in lines]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     src_group = parser.add_mutually_exclusive_group(required=True)
     src_group.add_argument("--uploads-dir", help="Directory to scan for any known mapped upload filenames")
     src_group.add_argument("--file", help="A single source WAV, paired with --voice-line")
+    src_group.add_argument("--manifest", help="A batch manifest (tool/voice_batches/*.json), with --batch-dir")
+    parser.add_argument("--batch-dir", help="The delivered folder a --manifest's sources are relative to")
+    parser.add_argument("--limit-to-target", action="store_true",
+                        help="Peak-limit any line gain alone cannot bring to --target (rule 13; see "
+                             "normalize_loudness.peak_limit)")
     parser.add_argument("--voice-line", help="VoiceLine enum name --file should become (required with --file)")
     parser.add_argument("--voice-dir", default=None, help="Output directory (default: <repo>/assets/audio/voice)")
     parser.add_argument("--target", type=float, default=VOICE_TARGET_LUFS, metavar="LUFS")
@@ -205,7 +255,12 @@ def main():
             print(f"ERROR: {e}", file=sys.stderr)
             sys.exit(1)
 
-    targets = resolve_targets(args)
+    if args.manifest:
+        if not args.batch_dir:
+            raise SystemExit("--manifest requires --batch-dir")
+        targets = resolve_manifest(Path(args.manifest), Path(args.batch_dir))
+    else:
+        targets = resolve_targets(args)
     if not targets:
         print("Nothing to do — no mapped uploads found in that directory.", file=sys.stderr)
         sys.exit(1)
@@ -218,6 +273,7 @@ def main():
             r = process_file(
                 dst, work_dir, args.target if args.apply else None, ffmpeg,
                 whole_clip=True, src_path=src, group="voice",
+                limit_to_target=args.limit_to_target,
             )
             reports.append((src.name, voice_line, r))
 
@@ -230,6 +286,9 @@ def main():
             limited = "  ** HEADROOM-LIMITED — did not reach target, see below **" if r.headroom_limited else ""
             print(f"  -> gain={r.gain_db:+.2f}dB  after LUFS={lufs_after}  "
                   f"peak_after={r.peak_after:.2f}dBFS  truepeak_after={r.true_peak_after:.2f}dBTP{limited}")
+            if r.limiter_db > 0:
+                print(f"  LIMITED: peaks turned down by up to {r.limiter_db:.2f} dB, "
+                      f"across {r.limiter_ms:.0f} ms of the clip")
             if r.headroom_limited:
                 print(f"  WARNING: {voice_line} could not reach {args.target:.1f} LUFS without exceeding "
                       f"true-peak headroom. It now sits {args.target - r.lufs_after:.2f} LU below every "

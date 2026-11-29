@@ -260,6 +260,69 @@ def peak_dbfs(samples: array.array) -> float:
     return 20 * math.log10(peak / 32768.0) if peak > 0 else -math.inf
 
 
+LIMITER_WINDOW_MS = 10.0
+
+
+def peak_limit(samples, ceiling: float, window_ms: float = LIMITER_WINDOW_MS,
+               sr: int = SAMPLE_RATE) -> tuple[list[float], float, float]:
+    """A look-ahead peak limiter: returns (limited samples, the deepest gain
+    reduction in dB, the milliseconds of audio it touched at all).
+
+    Only for a voice line that cannot reach the set's loudness by gain
+    alone (Cooper's rule 13, 2026-11: "loud and soft live in the delivery,
+    never the recording level" — a whispered line still plays at the
+    set's level). A flat gain is applied first, as everywhere else; this
+    then turns down only the few peaks that would cross [ceiling].
+
+    Why it is transparent, and cannot change pitch or timing: it is a gain
+    that varies slowly over time, never a resample or a time shift. Each
+    sample's needed gain is min(1, ceiling/|x|); that is spread to the
+    minimum over +-window (so the gain is already down before a peak
+    arrives, and comes back after it), then smoothed by a moving average
+    of the same width. The average at a peak only spans samples whose
+    minimum already includes that peak, so it can never exceed the peak's
+    own needed gain: no sample crosses the ceiling. The 10 ms window is
+    longer than a voice's pitch period (Piper ~110 Hz is 9 ms), so the
+    gain moves slower than the waveform and does not distort it."""
+    n = len(samples)
+    half = max(1, int(sr * window_ms / 1000))
+    need = [1.0 if abs(s) <= ceiling else ceiling / abs(s) for s in samples]
+    if min(need, default=1.0) >= 1.0:
+        return list(samples), 0.0, 0.0
+    # Sliding minimum over [i - half, i + half] (monotonic deque, O(n)).
+    from collections import deque
+    spread = [1.0] * n
+    q: deque[int] = deque()
+    for j in range(n + half):
+        if j < n:
+            while q and need[q[-1]] >= need[j]:
+                q.pop()
+            q.append(j)
+        i = j - half
+        if i < 0:
+            continue
+        while q[0] < i - half:
+            q.popleft()
+        spread[i] = need[q[0]]
+    # Centred moving average of the same half-width (edge-padded with 1.0,
+    # which is never below the true gain, so the guarantee still holds
+    # wherever the window reaches a peak).
+    prefix = [0.0]
+    for g in spread:
+        prefix.append(prefix[-1] + g)
+    width = 2 * half + 1
+    gain = [0.0] * n
+    for i in range(n):
+        lo, hi = i - half, i + half + 1
+        total = prefix[min(hi, n)] - prefix[max(lo, 0)]
+        total += max(0, -lo) + max(0, hi - n)
+        gain[i] = min(total / width, spread[i])
+    out = [s * g for s, g in zip(samples, gain)]
+    deepest = -20 * math.log10(min(gain))
+    touched_ms = sum(1 for g in gain if g < 0.9885) * 1000 / sr  # > 0.1 dB
+    return out, deepest, touched_ms
+
+
 @dataclass
 class FileReport:
     instrument: str
@@ -272,6 +335,9 @@ class FileReport:
     true_peak_after: float | None = None
     gain_db: float = 0.0
     headroom_limited: bool = False
+    # Set only when [process_file]'s limit_to_target ran the peak limiter.
+    limiter_db: float = 0.0
+    limiter_ms: float = 0.0
 
 
 def resolve_dirs(repo_root: Path, requested: list[str] | None) -> list[Path]:
@@ -283,6 +349,7 @@ def resolve_dirs(repo_root: Path, requested: list[str] | None) -> list[Path]:
 def process_file(
     mp3_path: Path, work_dir: Path, target_lufs: float | None, ffmpeg: str,
     whole_clip: bool = False, src_path: Path | None = None, group: str | None = None,
+    limit_to_target: bool = False,
 ) -> FileReport:
     """Measures and (if target_lufs is given) gain-normalizes one file.
 
@@ -294,6 +361,10 @@ def process_file(
     resamples to SAMPLE_RATE regardless of the source rate. [group]
     overrides the report's "instrument" field (cosmetic, for callers
     outside the note library) — defaults to the parent directory name.
+    [limit_to_target]: a file gain cannot bring to the target is peak-
+    limited until it reaches it (voice only; see [peak_limit]). Off by
+    default, and never used for the note library — a note's attack is
+    part of what makes its instrument sound like itself.
     """
     read_from = src_path if src_path is not None else mp3_path
     wav_path = work_dir / (mp3_path.stem + "_orig.wav")
@@ -352,6 +423,41 @@ def process_file(
             break
         applied_gain -= overshoot
         headroom_limited = True
+
+    if limit_to_target and headroom_limited:
+        # Gain alone stopped short: apply the full gain and let
+        # [peak_limit] turn down only the peaks (see its docstring). Two
+        # corrections can be needed, each measured on the real encode: the
+        # encode's own overshoot lowers the limiter's ceiling, and the
+        # loudness the limiter took off is given back as gain.
+        applied_gain = gain_db
+        ceiling = 32768.0 * 10 ** (TRUE_PEAK_CEILING_DBTP / 20)
+        for _ in range(6):
+            factor = 10 ** (applied_gain / 20)
+            limited, deepest, touched = peak_limit([s * factor for s in samples], ceiling)
+            norm_wav = work_dir / (mp3_path.stem + "_norm.wav")
+            write_pcm16_mono(norm_wav, limited)
+            encode_to_mp3(norm_wav, mp3_path, ffmpeg)
+            norm_wav.unlink(missing_ok=True)
+            check_wav = work_dir / (mp3_path.stem + "_check.wav")
+            decode_to_wav(mp3_path, check_wav)
+            final_samples = read_pcm16_mono(check_wav)
+            check_wav.unlink(missing_ok=True)
+            overshoot = true_peak_dbtp(final_samples) - TRUE_PEAK_CEILING_DBTP
+            # Loudness is judged BEFORE the encode, the same basis the
+            # gain-only path's gain is computed on: the 64k mp3 encode then
+            # takes the same ~0.5 LU off every voice line alike (all 23
+            # 2026-09 lines measure -19.0 to -19.2 encoded against -18.6),
+            # so a limited line lands level with the rest, not 0.5 above.
+            short = target_lufs - measure_lufs(limited, SAMPLE_RATE, whole_clip=whole_clip)[0]
+            if overshoot > 0.05:
+                ceiling *= 10 ** (-overshoot / 20)
+            elif short > 0.05:
+                applied_gain += short
+            else:
+                break
+        headroom_limited = short > 0.05 or overshoot > 0.05
+        report.limiter_db, report.limiter_ms = deepest, touched
 
     report.gain_db = applied_gain
     report.headroom_limited = headroom_limited
