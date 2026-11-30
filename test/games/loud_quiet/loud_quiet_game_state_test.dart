@@ -6,6 +6,7 @@ import 'package:ear_trainer/games/high_low/widgets/high_low_caption.dart';
 import 'package:ear_trainer/audio/audio_controller.dart';
 import 'package:ear_trainer/audio/sfx_type.dart';
 import 'package:ear_trainer/audio/spoken_line.dart';
+import 'package:ear_trainer/audio/strike_figure.dart';
 import 'package:ear_trainer/games/high_low/models/high_low_instrument.dart';
 import 'package:ear_trainer/games/loud_quiet/models/loud_quiet_round.dart';
 import 'package:ear_trainer/games/loud_quiet/state/loud_quiet_game_state.dart';
@@ -697,6 +698,33 @@ void main() {
       game.escape();
       game.escape();
       expect(game.status, GameStatus.completed);
+      game.dispose();
+    });
+
+    testWidgets('a short sound (the xylophone, live 2026-11-29) plays as '
+        'the strike figure in the intro, three a side, and ONCE on a '
+        'child\'s tap', (tester) async {
+      // A set at T2 whose rounds deal the xylophone.
+      LoudQuietGameState? game;
+      late _RecordingAudio audio;
+      for (var seed = 0; seed < 500 && game == null; seed++) {
+        audio = _RecordingAudio();
+        final g = _game(audio, stage: AgencyStage.explore, step: 1, seed: seed)
+          ..startGame();
+        if (g.currentRound!.instrumentOf(0) == HighLowInstrument.xylophone) {
+          game = g;
+        } else {
+          g.dispose();
+        }
+      }
+      expect(game, isNotNull, reason: 'T2 deals the xylophone');
+      expect(HighLowInstrument.xylophone.introStrikes, 3);
+      await tester.pump(
+        LoudQuietGameState.noteGap * 2 + StrikeFigure.spacing * 4,
+      );
+      expect(audio.notes, hasLength(6), reason: 'three strikes, two sides');
+      game!.tapInstrument(0);
+      expect(audio.notes, hasLength(7), reason: 'a tap plays once');
       game.dispose();
     });
 
