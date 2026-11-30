@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/painting.dart';
 import 'loud_quiet_round.dart';
 import '../../high_low/widgets/character_art.dart';
+import '../../high_low/models/high_low_instrument.dart';
 import '../../high_low/models/scene_layout.dart';
 
 /// Where everything in the Loud or Quiet scene sits (Trello card 162), as
@@ -189,7 +190,28 @@ class LoudQuietLayout {
   /// a fraction of the instrument box.
   static double _smallestScaleFor(int count) => LoudQuietRound.poolFor(
     count,
-  ).map((i) => i.displaySizeScale).reduce(math.min);
+  ).map((i) => scaleOf(i, count)).reduce(math.min);
+
+  /// How big [instrument] is drawn in a round of [count], as a fraction of
+  /// the instrument box: its own [HighLowInstrument.displaySizeScale], except
+  /// the xylophone in threes, at 0.75 (Cooper, 2026-11-29: "worth adjusting
+  /// xylophone to work for any tier it's able"). At its pair size of 0.6 it
+  /// would fall to 52.7 pt on an SE. 0.75, not the 0.73 first proposed: the
+  /// dial is sized so three of the smallest keep the touch floor, and three
+  /// at 0.73 need 263 pt of band against the 256 the pairs already reserve,
+  /// which shrank the dial by 7 pt. Three at 0.75 need exactly 256: the dial
+  /// is unchanged, and the xylophone is 65.9 pt on an SE.
+  ///
+  /// Safe to differ by round size only because every side of a Loud or
+  /// Quiet round is the SAME instrument: nothing is ever drawn smaller than
+  /// its neighbours, so size can never read as loudness.
+  static double scaleOf(HighLowInstrument instrument, int count) =>
+      count >= 3 && instrument == HighLowInstrument.xylophone
+      ? xylophoneInThrees
+      : instrument.displaySizeScale;
+
+  /// The xylophone's size in a three-instrument round — see [scaleOf].
+  static const double xylophoneInThrees = 0.75;
 
   /// The band the instruments need at the floor — never less than two need,
   /// so the dial is the same size whether a set has two instruments or

@@ -142,9 +142,9 @@ class DynamicLadder {
     HighLowInstrument.piano: 3.0, // C5, −4.1
     HighLowInstrument.trumpet: 10.5, // C5, −11.5
     HighLowInstrument.violin: 7.0, // F♯5, −8.1
-    // Trial only (dev profile): its peaks already sit at the ceiling.
+    // Live 2026-11-29. Its peaks already sit at the ceiling.
     HighLowInstrument.xylophone: 0.5, // D♯6
-    // Trial only (dev profile), 2026-11-20.
+    // Live 2026-11-29.
     HighLowInstrument.electricGuitar: 1.0, // D♯4, −2.5
   };
 
@@ -159,9 +159,8 @@ class DynamicLadder {
   /// leaves it out of every tier. Three leave out the bells too: drawn at
   /// half size, they alone would need each instrument's box twice as big to
   /// keep the touch floor, and three such boxes do not fit beside the dial.
-  /// And the xylophone, for the same reason (drawn at 0.6, live 2026-11-29):
-  /// with it, three-instrument rounds shrank the dial below its approved
-  /// size on an SE and an iPhone 17, and the tree's meter slid off it.
+  /// (The xylophone, drawn at 0.6 in pairs, is drawn at 0.73 in threes so it
+  /// keeps the floor — see `LoudQuietLayout.scaleOf`.)
   ///
   /// This is who MAY play; [eligibleAt] is who CAN play a given step.
   static List<HighLowInstrument> poolFor(int count) => [
@@ -173,10 +172,7 @@ class DynamicLadder {
 
   /// Drawn below full size, so three in a row would not fit beside the dial
   /// at the touch floor — see [poolFor].
-  static const _tooSmallForThree = {
-    HighLowInstrument.bells,
-    HighLowInstrument.xylophone,
-  };
+  static const _tooSmallForThree = {HighLowInstrument.bells};
 
   /// The most room any instrument in [count]'s pool has, in dB above full.
   double maxHeadroomFor(int count) => poolFor(

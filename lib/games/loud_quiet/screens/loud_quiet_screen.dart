@@ -302,7 +302,9 @@ class _LoudQuietScreenState extends State<LoudQuietScreen> {
     var top = double.infinity;
     for (var side = 0; side < round.sideCount; side++) {
       final instrument = round.instrumentOf(side);
-      final box = layout.instrumentSize * instrument.displaySizeScale;
+      final box =
+          layout.instrumentSize *
+          LoudQuietLayout.scaleOf(instrument, layout.instrumentCount);
       final feet = layout.screen.height - layout.groundY;
       final head = feet - box * instrument.floatFraction - box;
       if (head < top) top = head;
@@ -406,7 +408,9 @@ class _LoudQuietScreenState extends State<LoudQuietScreen> {
   Widget _buildInstrument(LoudQuietLayout layout, int side, int slotPlatform) {
     final round = _game.currentRound!;
     final instrument = round.instrumentOf(side);
-    final box = layout.instrumentSize * instrument.displaySizeScale;
+    final box =
+        layout.instrumentSize *
+        LoudQuietLayout.scaleOf(instrument, layout.instrumentCount);
     final lift = box * instrument.floatFraction;
     // Every side its own look where the art allows — three sides of one
     // instrument are three tellable-apart sprites (see

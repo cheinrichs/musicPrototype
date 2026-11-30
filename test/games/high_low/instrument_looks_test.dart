@@ -138,9 +138,9 @@ void main() {
       expect(DynamicLadder.poolFor(2), contains(HighLowInstrument.xylophone));
     });
 
-    test('a child meets it in High vs Low, and Loud or Quiet keeps it to '
-        'two-instrument levels its +0.5 dB room allows — never three in a '
-        'row, where its 0.6 size would shrink the dial', () {
+    test('a child meets it in High vs Low, and in Loud or Quiet at EVERY '
+        'level its +0.5 dB room allows, threes included — drawn at 0.73 '
+        'there (Cooper, 2026-11-29)', () {
       HighLowInstrument.trialsEnabled = false;
       final generator = PromptGenerator(random: math.Random(7));
       var seen = false;
@@ -155,15 +155,12 @@ void main() {
         }
       }
       expect(seen, isTrue);
-      expect(
-        DynamicLadder.poolFor(3),
-        isNot(contains(HighLowInstrument.xylophone)),
-      );
+      expect(DynamicLadder.poolFor(3), contains(HighLowInstrument.xylophone));
       const ladder = DynamicLadder.standard;
       for (var step = 0; step < ladder.length; step++) {
         expect(
           ladder.eligibleAt(step).contains(HighLowInstrument.xylophone),
-          ladder.instrumentCountAt(step) == 2 && ladder.loudDbAt(step) <= 0.5,
+          ladder.loudDbAt(step) <= 0.5,
           reason: 'T${step + 1}',
         );
       }

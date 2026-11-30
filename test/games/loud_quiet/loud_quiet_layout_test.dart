@@ -16,8 +16,9 @@ void main() {
     'widest': (Size(950, 430), EdgeInsets.symmetric(horizontal: 59)),
   };
   final grow = max(SpeakingPulse.maxScaleDelta, 0.08);
-  double smallestFor(int count) =>
-      LoudQuietRound.poolFor(count).map((i) => i.displaySizeScale).reduce(min);
+  double smallestFor(int count) => LoudQuietRound.poolFor(
+    count,
+  ).map((i) => LoudQuietLayout.scaleOf(i, count)).reduce(min);
 
   // Two instruments, and three at the ladder's T4–T6 (card 220).
   for (final count in [2, 3]) {
