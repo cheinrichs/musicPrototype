@@ -76,9 +76,9 @@ void main() {
           if (ladder.headroomOf(i) >= ladder.loudDbAt(step)) i,
       ]);
     }
-    // Three-instrument rounds still leave the bells out (their half-size
-    // art, not their looks).
-    expect(DynamicLadder.poolFor(3), isNot(contains(HighLowInstrument.bells)));
+    // Nothing is left out of three-instrument rounds for space any more: the
+    // bells are drawn at 0.75 there (Cooper, 2026-11-29).
+    expect(DynamicLadder.poolFor(3), contains(HighLowInstrument.bells));
   });
 
   group('the electric guitar: LIVE (Cooper, 2026-11-29)', () {

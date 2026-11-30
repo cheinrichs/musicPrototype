@@ -310,11 +310,12 @@ void main() {
         'level — guitar and piano sit out the widest, not every tier', () {
       expect(
         [for (var s = 0; s < ladder.length; s++) ladder.eligibleAt(s).length],
-        [6, 10, 10, 4, 7, 9],
+        [6, 10, 10, 4, 8, 10],
         reason:
             'the pool size the report gives Cooper, per tier (the '
             'electric guitar, +1.0 dB of room, joined T2, T3 and T6 when it '
-            'went live, 2026-11-29)',
+            'went live, 2026-11-29; the xylophone T6 and the bells T5 and T6 '
+            'when they were drawn at 0.75 in threes, the same day)',
       );
       expect(
         names(ladder.eligibleAt(0)),

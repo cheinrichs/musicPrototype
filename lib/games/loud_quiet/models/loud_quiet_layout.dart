@@ -194,24 +194,26 @@ class LoudQuietLayout {
 
   /// How big [instrument] is drawn in a round of [count], as a fraction of
   /// the instrument box: its own [HighLowInstrument.displaySizeScale], except
-  /// the xylophone in threes, at 0.75 (Cooper, 2026-11-29: "worth adjusting
-  /// xylophone to work for any tier it's able"). At its pair size of 0.6 it
-  /// would fall to 52.7 pt on an SE. 0.75, not the 0.73 first proposed: the
-  /// dial is sized so three of the smallest keep the touch floor, and three
-  /// at 0.73 need 263 pt of band against the 256 the pairs already reserve,
-  /// which shrank the dial by 7 pt. Three at 0.75 need exactly 256: the dial
-  /// is unchanged, and the xylophone is 65.9 pt on an SE.
+  /// that in threes nothing is drawn below [smallestInThrees]. That brings
+  /// up the xylophone (0.6 in pairs; Cooper, 2026-11-29: "worth adjusting
+  /// xylophone to work for any tier it's able") and the bells (0.5 in pairs;
+  /// Cooper, the same day: "it'd be great to recover bells"), which were
+  /// left out of three-instrument rounds for space.
   ///
   /// Safe to differ by round size only because every side of a Loud or
   /// Quiet round is the SAME instrument: nothing is ever drawn smaller than
   /// its neighbours, so size can never read as loudness.
-  static double scaleOf(HighLowInstrument instrument, int count) =>
-      count >= 3 && instrument == HighLowInstrument.xylophone
-      ? xylophoneInThrees
+  static double scaleOf(HighLowInstrument instrument, int count) => count >= 3
+      ? math.max(instrument.displaySizeScale, smallestInThrees)
       : instrument.displaySizeScale;
 
-  /// The xylophone's size in a three-instrument round — see [scaleOf].
-  static const double xylophoneInThrees = 0.75;
+  /// The least any instrument is drawn in a three-instrument round — see
+  /// [scaleOf]. Exactly 0.75: the dial is sized so three of the smallest keep
+  /// the touch floor, and three at 0.75 need 256 pt of band, exactly what the
+  /// pairs already reserve (two half-size bells), so the dial is unchanged.
+  /// 0.73 needed 263 and shrank it by 7 pt. At 0.75 the smallest instrument
+  /// is 65.9 pt on an SE and 82.3 pt on an iPhone 17.
+  static const double smallestInThrees = 0.75;
 
   /// The band the instruments need at the floor — never less than two need,
   /// so the dial is the same size whether a set has two instruments or

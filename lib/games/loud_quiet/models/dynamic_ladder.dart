@@ -156,23 +156,15 @@ class DynamicLadder {
   /// all but the tuba. Its range here (G♯3–B3) puts only ≈60% of its energy
   /// where a phone speaker can reproduce it, so at the quiet end it is the
   /// one most likely to vanish in a real room — and High vs Low already
-  /// leaves it out of every tier. Three leave out the bells too: drawn at
-  /// half size, they alone would need each instrument's box twice as big to
-  /// keep the touch floor, and three such boxes do not fit beside the dial.
-  /// (The xylophone, drawn at 0.6 in pairs, is drawn at 0.73 in threes so it
-  /// keeps the floor — see `LoudQuietLayout.scaleOf`.)
+  /// leaves it out of every tier. Nothing is left out for SPACE: the bells
+  /// and the xylophone, small in pairs, are drawn at 0.75 in threes so they
+  /// keep the touch floor (see `LoudQuietLayout.scaleOf`).
   ///
   /// This is who MAY play; [eligibleAt] is who CAN play a given step.
   static List<HighLowInstrument> poolFor(int count) => [
     for (final i in HighLowInstrument.inPlay)
-      if (i != HighLowInstrument.tuba &&
-          (count < 3 || !_tooSmallForThree.contains(i)))
-        i,
+      if (i != HighLowInstrument.tuba) i,
   ];
-
-  /// Drawn below full size, so three in a row would not fit beside the dial
-  /// at the touch floor — see [poolFor].
-  static const _tooSmallForThree = {HighLowInstrument.bells};
 
   /// The most room any instrument in [count]'s pool has, in dB above full.
   double maxHeadroomFor(int count) => poolFor(
