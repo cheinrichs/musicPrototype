@@ -1756,8 +1756,11 @@ void main() {
         MaterialApp(home: HighLowScreen(gameState: state, ownsGameState: true)),
       );
       await tester.pump();
-      for (var i = 0; i < 4; i++) {
+      // Until the intro has played, however long this round's instruments
+      // take (a three-strike one takes longer) — never more than 12 s.
+      for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 1200));
+        if (i >= 3 && state.status == GameStatus.awaitingInput) break;
       }
       return state;
     }
@@ -1771,8 +1774,11 @@ void main() {
         await tester.tap(find.byKey(ValueKey(key)));
         await tester.pump();
         expect(state.status, GameStatus.playing, reason: key);
-        for (var i = 0; i < 5; i++) {
+        // The cue, then the intro, however long this round's instruments
+        // take (a three-strike one takes longer) — never more than 12 s.
+        for (var i = 0; i < 10; i++) {
           await tester.pump(const Duration(milliseconds: 1200));
+          if (state.status == GameStatus.awaitingInput) break;
         }
         expect(state.status, GameStatus.awaitingInput, reason: key);
       }

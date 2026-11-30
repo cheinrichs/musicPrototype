@@ -323,7 +323,8 @@ void main() {
 
       test('BELLS IS NO LONGER STRANDED (card 148, 2026-11-14): flute and '
           'violin now reach C7, so bells has partners in cross-instrument '
-          'rounds — and ONLY them, since nothing else reaches C6', () {
+          'rounds — and ONLY them and the xylophone (live 2026-11-29, '
+          'F4-C8), since nothing else reaches C6', () {
         final generator = PromptGenerator(random: Random(2026));
         final partners = <HighLowInstrument>{};
         final tiersWithBells = <ConceptTier>{};
@@ -345,12 +346,41 @@ void main() {
             }
           }
         }
-        expect(partners, {HighLowInstrument.flute, HighLowInstrument.violin});
-        // Wide three-note (T7) cannot keep bells fair: two chained gaps of
-        // 7+ span 14+, more than bells' 12, so bells could only ever be the
-        // top note — the fairness rule excludes it there.
-        expect(tiersWithBells, isNot(contains(ConceptTier.t7)));
-        expect(tiersWithBells, containsAll([ConceptTier.t3, ConceptTier.t4]));
+        expect(partners, {
+          HighLowInstrument.flute,
+          HighLowInstrument.violin,
+          HighLowInstrument.xylophone,
+        });
+        // Wide three-note (T7): two chained gaps of 7+ span 14+, more than
+        // bells' 12. Before the xylophone, bells could only ever have been
+        // the top note, so the fairness rule kept it out of T7. The
+        // xylophone reaches above it (to C8), so now it is in T7 too —
+        // and NOT always on top, checked below.
+        expect(
+          tiersWithBells,
+          containsAll([ConceptTier.t3, ConceptTier.t4, ConceptTier.t7]),
+        );
+        final bellsHighest = <bool>{};
+        for (var i = 0; i < 2000; i++) {
+          final p = generator.generatePrompt(
+            promptNumber: i,
+            tier: ConceptTier.t7,
+            targetDirection: PitchDirection.higher,
+          );
+          final notes = {
+            p.firstInstrument: p.firstMidi,
+            p.secondInstrument: p.secondMidi,
+            if (p.thirdInstrument != null) p.thirdInstrument!: p.thirdMidi!,
+          };
+          final bells = notes[HighLowInstrument.bells];
+          if (bells == null) continue;
+          bellsHighest.add(notes.values.every((m) => m <= bells));
+        }
+        expect(
+          bellsHighest,
+          {true, false},
+          reason: 'T7: bells on top, and not',
+        );
       });
 
       test('tuba never appears — its only possible partner (guitar) '

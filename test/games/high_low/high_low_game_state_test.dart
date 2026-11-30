@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ear_trainer/audio/strike_figure.dart';
 import 'package:ear_trainer/games/high_low/services/prompt_generator.dart';
 import 'package:ear_trainer/games/high_low/widgets/high_low_caption.dart';
 import 'package:ear_trainer/audio/audio_controller.dart';
@@ -24,6 +25,14 @@ import 'package:ear_trainer/games/high_low/state/high_low_game_state.dart';
 // throughout, which makes every playback call in it an immediate no-op
 // (see AudioController.playNoteForScale's `if (!_isInitialized) return;`
 // guard), so these tests never touch a real audio plugin.
+/// Long enough for any round's intro to play both instruments through —
+/// including a short-sounding one (the xylophone, live 2026-11-29) played as
+/// the three-strike figure, which adds up to three strike spacings per side
+/// (two between strikes, one before Observe's narration). The generator here
+/// is unseeded, so any instrument may be dealt.
+final _introPlaythrough =
+    const Duration(milliseconds: 4700) + StrikeFigure.spacing * 6;
+
 void main() {
   testWidgets('every caption fits the top row on an SE: '
       '${HighLowCaption.maxLength} characters at most (card 216)', (
@@ -82,7 +91,7 @@ void main() {
         reason: 'Observe never lets a tap interrupt the auto-play',
       );
 
-      await tester.pump(const Duration(milliseconds: 4700));
+      await tester.pump(_introPlaythrough);
       expect(state.status, GameStatus.awaitingInput);
       expect(state.correctCount, 0);
       expect(
@@ -118,7 +127,7 @@ void main() {
         // at the end instead of via `addTearDown` (which runs *after*
         // flutter_test's own pending-timer assertion).
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 4700));
+        await tester.pump(_introPlaythrough);
 
         expect(state.currentPrompt, isNotNull);
         expect(
@@ -172,7 +181,7 @@ void main() {
         addTearDown(state.dispose);
         state.startGame();
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 4700));
+        await tester.pump(_introPlaythrough);
 
         expect(state.status, GameStatus.awaitingInput);
         state.escape();
@@ -197,7 +206,7 @@ void main() {
         // Disposed explicitly at the end — see the matching comment on
         // the Observe version of this test above.
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 4700));
+        await tester.pump(_introPlaythrough);
 
         expect(state.currentPrompt, isNotNull);
         expect(
@@ -237,7 +246,7 @@ void main() {
       expect(state.bubblesActive, isFalse);
       state.popBubble(state.currentPrompt!.targetSide);
       expect(state.burstSide, isNull);
-      await tester.pump(const Duration(milliseconds: 4700));
+      await tester.pump(_introPlaythrough);
       expect(state.bubblesActive, isTrue);
       state.dispose();
     });
@@ -245,7 +254,7 @@ void main() {
     testWidgets('taps only play: however many right taps, the round stays '
         'open and nothing is answered', (tester) async {
       final (state, _) = await start(tester);
-      await tester.pump(const Duration(milliseconds: 4700));
+      await tester.pump(_introPlaythrough);
       final target = state.currentPrompt!.targetSide;
       for (var i = 0; i < 7; i++) {
         state.tapInstrument(target);
@@ -261,7 +270,7 @@ void main() {
         'instrument flies and plays its note on landing, and the round '
         'resolves', (tester) async {
       final (state, audio) = await start(tester);
-      await tester.pump(const Duration(milliseconds: 4700));
+      await tester.pump(_introPlaythrough);
       final prompt = state.currentPrompt!;
       final target = prompt.targetSide;
       final path = (target == 0 ? state.leftInstrument : state.rightInstrument)
@@ -287,7 +296,7 @@ void main() {
         'instrument never moves, it stays the round\'s first answer, and it '
         'counts as a wrong attempt', (tester) async {
       final (state, _) = await start(tester);
-      await tester.pump(const Duration(milliseconds: 4700));
+      await tester.pump(_introPlaythrough);
       final target = state.currentPrompt!.targetSide;
       state.popBubble(1 - target);
       await tester.pump(const Duration(seconds: 2));
@@ -316,7 +325,7 @@ void main() {
       );
       state.startGame();
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 4700));
+      await tester.pump(_introPlaythrough);
       final prompt = state.currentPrompt!;
       state.tapInstrument(1 - prompt.targetSide);
       await tester.pump(const Duration(milliseconds: 300));
@@ -342,7 +351,7 @@ void main() {
         // the comment there.
         state.startGame();
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 4700));
+        await tester.pump(_introPlaythrough);
 
         final prompt = state.currentPrompt!;
         expect(state.canDrop, isTrue);
@@ -453,10 +462,10 @@ void main() {
           );
           state.startGame();
           await tester.pump();
-          await tester.pump(const Duration(milliseconds: 4700));
+          await tester.pump(_introPlaythrough);
           state.tapCharacter(piper: false);
           await tester.pump();
-          await tester.pump(const Duration(milliseconds: 4700));
+          await tester.pump(_introPlaythrough);
 
           final prompt = state.currentPrompt!;
           state.dropInstrument(prompt.targetSide);
@@ -483,7 +492,7 @@ void main() {
         );
         state.startGame();
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 4700));
+        await tester.pump(_introPlaythrough);
 
         final prompt = state.currentPrompt!;
         final wrongSide = 1 - prompt.targetSide;
@@ -499,7 +508,7 @@ void main() {
         // Retry delay, then a fresh listen replays automatically.
         await tester.pump(const Duration(milliseconds: 1500));
         expect(state.status, GameStatus.playing);
-        await tester.pump(const Duration(milliseconds: 4700));
+        await tester.pump(_introPlaythrough);
 
         expect(state.status, GameStatus.awaitingInput);
         expect(state.dragFeedback, DragFeedback.none);
@@ -526,7 +535,7 @@ void main() {
       // above.
       state.startGame();
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 4700));
+      await tester.pump(_introPlaythrough);
 
       final prompt = state.currentPrompt!;
       final wrongSide = 1 - prompt.targetSide;
@@ -573,7 +582,7 @@ void main() {
       // Observe "a tap never cuts the intro" test above.
       state.startGame();
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 4700));
+      await tester.pump(_introPlaythrough);
 
       final prompt = state.currentPrompt!;
       state.tapInstrument(prompt.targetSide);
@@ -680,7 +689,8 @@ void main() {
           audio: audio,
         );
         state.startGame();
-        for (var i = 0; i < 6; i++) {
+        // Eight: room for the cue and a three-strike intro (the xylophone).
+        for (var i = 0; i < 8; i++) {
           await tester.pump(const Duration(milliseconds: 1200));
         }
         expect(state.status, GameStatus.awaitingInput);
@@ -689,7 +699,7 @@ void main() {
 
         audio.events.clear();
         state.tapCharacter(piper: askerIsPiper);
-        for (var i = 0; i < 6; i++) {
+        for (var i = 0; i < 8; i++) {
           await tester.pump(const Duration(milliseconds: 1200));
         }
         final cue = audio.events.first;
@@ -700,7 +710,7 @@ void main() {
 
         audio.events.clear();
         state.tapCharacter(piper: !askerIsPiper);
-        for (var i = 0; i < 6; i++) {
+        for (var i = 0; i < 8; i++) {
           await tester.pump(const Duration(milliseconds: 1200));
         }
         expect(
@@ -708,7 +718,15 @@ void main() {
           askerIsPiper ? 'line:giggleClef' : 'line:gigglePiper',
         );
         expect(audio.events, isNot(contains(cue)));
-        expect(audio.events.skip(1), hasLength(2));
+        // One note per instrument, or three for a short-sounding one (the
+        // strike figure).
+        expect(
+          audio.events.skip(1),
+          hasLength(
+            state.leftInstrument.introStrikes +
+                state.rightInstrument.introStrikes,
+          ),
+        );
         expect(audio.events.skip(1), everyElement(startsWith('note:')));
         expect(state.instrumentation, isEmpty);
         state.escape();
@@ -847,7 +865,7 @@ void main() {
         final state = HighLowGameState(totalPrompts: 1, agencyStage: stage);
         state.startGame();
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 4700));
+        await tester.pump(_introPlaythrough);
 
         state.tapInstrument(0);
         await tester.pump();
@@ -975,7 +993,7 @@ void main() {
         addTearDown(state.dispose);
         state.startGame();
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 4700));
+        await tester.pump(_introPlaythrough);
 
         expect(state.secondaryCaptionText, isNull);
 
@@ -1044,7 +1062,7 @@ void main() {
         );
 
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 4700));
+        await tester.pump(_introPlaythrough);
         expect(
           state.speakingIsPiper,
           isNull,
@@ -1069,7 +1087,7 @@ void main() {
         );
         state.startGame();
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 4700));
+        await tester.pump(_introPlaythrough);
         expect(state.status, GameStatus.awaitingInput);
         expect(state.playingIndex, isNull);
 
@@ -1441,7 +1459,7 @@ void main() {
       );
       state.startGame();
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 4700));
+      await tester.pump(_introPlaythrough);
       state.dropInstrument(state.currentPrompt!.targetSide);
       expect(state.instrumentation.length, 1);
 

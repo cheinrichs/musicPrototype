@@ -68,7 +68,9 @@ void main() {
       captions.add(higherState.captionText!);
       if (stage == AgencyStage.explore) {
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 4700));
+        // Past the intro (longer for a three-strike instrument, which the
+        // unseeded generator may deal) and the six-second guidance.
+        await tester.pump(const Duration(milliseconds: 6400));
         await tester.pump(const Duration(seconds: 6));
         captions.add(higherState.secondaryCaptionText!);
       }
@@ -84,7 +86,9 @@ void main() {
       captions.add(lowerState.captionText!);
       if (stage == AgencyStage.explore) {
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 4700));
+        // Past the intro (longer for a three-strike instrument, which the
+        // unseeded generator may deal) and the six-second guidance.
+        await tester.pump(const Duration(milliseconds: 6400));
         await tester.pump(const Duration(seconds: 6));
         captions.add(lowerState.secondaryCaptionText!);
       }

@@ -82,11 +82,9 @@ void main() {
   });
 
   group('the electric guitar: LIVE (Cooper, 2026-11-29)', () {
-    test('in every pool with trials OFF, as a child plays; the xylophone '
-        'is still not', () {
+    test('in every pool with trials OFF, as a child plays', () {
       HighLowInstrument.trialsEnabled = false;
       expect(HighLowInstrument.electricGuitar.isTrial, isFalse);
-      expect(HighLowInstrument.xylophone.isTrial, isTrue);
       expect(
         HighLowInstrument.inPlay,
         contains(HighLowInstrument.electricGuitar),
@@ -129,27 +127,21 @@ void main() {
     });
   });
 
-  group('the xylophone: a TRIAL instrument, dev profile only', () {
-    tearDown(() => HighLowInstrument.trialsEnabled = false);
-
-    test('OUT of every pool unless trials are on — a child never meets it', () {
+  group('the xylophone: LIVE (Cooper, 2026-11-29)', () {
+    test('NO trial instrument is left: every instrument is in play with '
+        'trials OFF, as a child plays', () {
       HighLowInstrument.trialsEnabled = false;
-      expect(
-        HighLowInstrument.inPlay,
-        isNot(contains(HighLowInstrument.xylophone)),
-      );
-      expect(
-        DynamicLadder.poolFor(2),
-        isNot(contains(HighLowInstrument.xylophone)),
-      );
-      HighLowInstrument.trialsEnabled = true;
-      expect(HighLowInstrument.inPlay, contains(HighLowInstrument.xylophone));
+      for (final i in HighLowInstrument.values) {
+        expect(i.isTrial, isFalse, reason: i.name);
+      }
+      expect(HighLowInstrument.inPlay, HighLowInstrument.values);
       expect(DynamicLadder.poolFor(2), contains(HighLowInstrument.xylophone));
     });
 
-    test('with trials on, both games generate rounds with it, and Loud or '
-        "Quiet keeps it to the levels its +0.5 dB room allows", () {
-      HighLowInstrument.trialsEnabled = true;
+    test('a child meets it in High vs Low, and Loud or Quiet keeps it to '
+        'two-instrument levels its +0.5 dB room allows — never three in a '
+        'row, where its 0.6 size would shrink the dial', () {
+      HighLowInstrument.trialsEnabled = false;
       final generator = PromptGenerator(random: math.Random(7));
       var seen = false;
       for (final tier in ConceptTier.values) {
@@ -163,11 +155,15 @@ void main() {
         }
       }
       expect(seen, isTrue);
+      expect(
+        DynamicLadder.poolFor(3),
+        isNot(contains(HighLowInstrument.xylophone)),
+      );
       const ladder = DynamicLadder.standard;
       for (var step = 0; step < ladder.length; step++) {
         expect(
           ladder.eligibleAt(step).contains(HighLowInstrument.xylophone),
-          ladder.instrumentCountAt(step) >= 2 && ladder.loudDbAt(step) <= 0.5,
+          ladder.instrumentCountAt(step) == 2 && ladder.loudDbAt(step) <= 0.5,
           reason: 'T${step + 1}',
         );
       }

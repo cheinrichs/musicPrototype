@@ -181,12 +181,12 @@ enum HighLowInstrument {
   tuba('tuba', 'tuba', 56, 59),
   violin('violin', 'violin', 60, 96),
 
-  // ⚠️ A TRIAL INSTRUMENT: DEV PROFILE ONLY, behind the dev gate's
-  // "Xylophone trial" switch (2026-11-15), so Cooper can judge its loudness
-  // by ear in situ against the real instruments. Never in a child's round:
-  // [inPlay] leaves it out unless [trialsEnabled]. Iowa, rosewood, F4-C8 —
-  // its low end measures quieter than the rest (assets/audio/notes/
-  // xylophone/PROVENANCE.md); that is what the trial is for.
+  // LIVE (Cooper, 2026-11-29: "yes push xylophone live"). Was a trial
+  // instrument from 2026-11-15, dev profile only, so Cooper could judge its
+  // loudness by ear in situ; he approved it. Iowa, rosewood, F4-C8 — its low
+  // end measures quieter than the rest (assets/audio/notes/xylophone/
+  // PROVENANCE.md). Its notes are short, so the intro plays it as the
+  // strike figure ([introStrikes]).
   //
   // 0.6 size (Cooper, on device, 2026-11-20): at full size it was 1.67x the
   // width of its stump. He asked for stumps +25% and the xylophone -25%,
@@ -334,9 +334,13 @@ enum HighLowInstrument {
       count >= 3 ? const [0, 1, 2] : const [0, 2];
 
   /// Whether this is a trial instrument — playable only on the dev profile,
-  /// behind the dev gate. See [inPlay]. Only the xylophone now: the
-  /// electric guitar went live 2026-11-29.
-  bool get isTrial => this == xylophone;
+  /// behind the dev gate. See [inPlay].
+  ///
+  /// ⚠️ NONE NOW: the electric guitar and the xylophone both went live on
+  /// 2026-11-29, so [trialsEnabled] and the dev gate's trial switch control
+  /// nothing. Kept, not removed, until Cooper decides whether the next
+  /// trial instrument will need them.
+  bool get isTrial => false;
 
   /// Whether trial instruments join the rounds. Set at the start of a set:
   /// true ONLY on the dev profile with the dev gate's trial switch on, so a
