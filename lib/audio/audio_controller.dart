@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
@@ -378,6 +379,69 @@ class AudioController {
       _soloud!.stop(_currentClipHandle!);
       _currentClipHandle = null;
     }
+  }
+
+  // ---- rendered audio (the Matching Grove's melodies) ----
+
+  /// The first [span] of a note sample, decoded to mono PCM at 44.1 kHz —
+  /// one value per frame. Null if audio is not running or the file fails.
+  /// For the Grove's melody engine, which mixes real samples into one buffer
+  /// so a melody's timing is fixed by sample position, not app timers.
+  Future<Float32List?> decodeAsset(String path, Duration span) async {
+    if (!_isInitialized) return null;
+    try {
+      final bytes = await rootBundle.load(path);
+      final seconds = span.inMicroseconds / 1e6;
+      // Experimental in flutter_soloud (3.4.8, held by pubspec.lock): a change
+      // would show at an upgrade, and the Grove's render tests do not
+      // depend on it.
+      // ignore: experimental_member_use
+      return await _soloud!.readSamplesFromMem(
+        bytes.buffer.asUint8List(),
+        (seconds * 44100).round(),
+        endTime: seconds,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Loads an in-memory WAV [wav] under the unique [name], ready to play.
+  Future<AudioSource?> loadRendered(String name, Uint8List wav) async {
+    if (!_isInitialized) return null;
+    try {
+      return await _soloud!.loadMem(name, wav);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  SoundHandle? _renderedHandle;
+
+  /// Plays [source] and resolves when it has finished (or was stopped).
+  Future<void> playRenderedAndAwait(AudioSource source) async {
+    if (!_isInitialized || _isMuted) return;
+    stopRendered();
+    final handle = await _soloud!.play(source);
+    _renderedHandle = handle;
+    while (_soloud!.getIsValidVoiceHandle(handle)) {
+      await Future.delayed(const Duration(milliseconds: 20));
+    }
+    if (_renderedHandle == handle) _renderedHandle = null;
+  }
+
+  /// Stops whatever [playRenderedAndAwait] is playing.
+  void stopRendered() {
+    final h = _renderedHandle;
+    if (h == null || !_isInitialized) return;
+    _soloud!.stop(h);
+    _renderedHandle = null;
+  }
+
+  /// Frees a source from [loadRendered].
+  void disposeRendered(AudioSource source) {
+    if (!_isInitialized) return;
+    _soloud!.disposeSource(source);
   }
 
   /// Toggle mute state
