@@ -9,6 +9,7 @@ import '../games/match_note/screens/match_note_screen.dart';
 import '../games/interval_id/screens/interval_screen.dart';
 import '../games/chord_id/screens/chord_screen.dart';
 import '../games/same_different/screens/same_different_screen.dart';
+import '../games/matching_grove/screens/grove_screen.dart';
 import '../games/timbre_id/screens/timbre_screen.dart';
 import '../games/rhythm_id/screens/rhythm_screen.dart';
 import '../games/pitch_name/screens/pitch_name_screen.dart';
@@ -30,6 +31,7 @@ class AppRoutes {
   static const String intervalId = '/interval-id';
   static const String chordId = '/chord-id';
   static const String sameDifferent = '/same-different';
+  static const String matchingGrove = '/matching-grove';
   static const String timbreId = '/timbre-id';
   static const String rhythmId = '/rhythm-id';
   static const String pitchName = '/pitch-name';
@@ -92,6 +94,10 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: AppRoutes.sameDifferent,
       builder: (context, state) => const SameDifferentScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.matchingGrove,
+      builder: (context, state) => const GroveScreen(),
     ),
     GoRoute(
       path: AppRoutes.timbreId,

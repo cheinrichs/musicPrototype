@@ -1,0 +1,507 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../app/art_registry.dart';
+import '../../../app/router.dart';
+import '../../../models/agency_stage.dart';
+import '../../../models/game_status.dart';
+import '../../../ui/components/answer_bubble.dart';
+import '../../../ui/components/continue_bar.dart';
+import '../../../ui/components/drifting_notes.dart';
+import '../../../ui/components/drop_snap.dart';
+import '../../../ui/components/game_screen_layout.dart';
+import '../../../ui/components/round_set_end.dart';
+import '../../../ui/theme/theme.dart';
+import '../../high_low/models/high_low_instrument.dart';
+import '../../high_low/ordering/ordering_slot.dart';
+import '../../high_low/widgets/character_art.dart';
+import '../../high_low/widgets/high_low_header.dart';
+import '../../high_low/widgets/mouth_frames.dart';
+import '../models/card_sheets.dart';
+import '../models/grove_layout.dart';
+import '../state/grove_game_state.dart';
+
+/// The Matching Grove screen — see [GroveGameState] (and why it is silent)
+/// and [GroveLayout].
+class GroveScreen extends StatefulWidget {
+  /// Injected by tests; the screen makes its own otherwise.
+  final GroveGameState? gameState;
+
+  const GroveScreen({super.key, this.gameState});
+
+  @override
+  State<GroveScreen> createState() => _GroveScreenState();
+}
+
+class _GroveScreenState extends State<GroveScreen> {
+  late final GroveGameState _game;
+  late final bool _ownsGame;
+  bool _choosing = true;
+  bool _hovering = false;
+  Timer? _setEndTimer;
+  final GlobalKey _sceneKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _ownsGame = widget.gameState == null;
+    _game = widget.gameState ?? GroveGameState();
+    _game.addListener(_onChanged);
+    // A test's injected game starts at once; Cooper picks a level first.
+    if (!_ownsGame) {
+      _choosing = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _game.startGame());
+    }
+  }
+
+  void _start(AgencyStage stage) {
+    _game.agencyStage = stage;
+    setState(() => _choosing = false);
+    _game.startGame();
+  }
+
+  void _onChanged() {
+    // Not counted (see GroveGameState): the set simply ends.
+    if (_game.status == GameStatus.completed && _setEndTimer == null) {
+      _setEndTimer = Timer(RoundSetEnd.beat, () {
+        if (mounted) RoundSetEnd.leave(context);
+      });
+    }
+    setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _setEndTimer?.cancel();
+    _game.removeListener(_onChanged);
+    if (_ownsGame) _game.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_choosing) return _LevelGate(onStart: _start);
+    final layout = GroveLayout(
+      MediaQuery.sizeOf(context),
+      insets: MediaQuery.paddingOf(context),
+    );
+    return GameScreenLayout(
+      background: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset(
+            'assets/images/grove/grove_background_far.png',
+            fit: BoxFit.cover,
+          ),
+          // The notes pass BEHIND the near trunks (the layer order).
+          ..._buildNotes(layout),
+          Image.asset(
+            'assets/images/grove/grove_foreground_trunks.png',
+            fit: BoxFit.cover,
+          ),
+          _buildScene(layout),
+        ],
+      ),
+      header: HighLowHeader(
+        onClose: () {
+          _game.leaveSet();
+          context.go(AppRoutes.home);
+        },
+        progress: _game.setProgress,
+        captionText: _game.captionText,
+        skipEnabled: _game.status != GameStatus.completed,
+        onSkip: _game.escape,
+      ),
+      body: const SizedBox.shrink(),
+      scrollableBody: false,
+    );
+  }
+
+  /// Notes from among the trunks of the side that is sounding. ⚠️ The SAME
+  /// pattern whatever plays: only WHICH SIDE is tied to the music, never
+  /// the pitches, the contour or whether the melodies match.
+  List<Widget> _buildNotes(GroveLayout layout) {
+    final size = layout.noteSize;
+    return [
+      for (final side in [0, 1])
+        for (final (i, spot) in layout.noteSpots(side).indexed)
+          Positioned(
+            key: ValueKey('grove-notes-$side-$i'),
+            left: spot.dx - size / 2,
+            top: spot.dy - size * 0.3,
+            child: DriftingNotes(size: size, active: _game.playingSide == side),
+          ),
+    ];
+  }
+
+  Widget _buildScene(GroveLayout layout) {
+    final round = _game.currentRound;
+    final decide = _game.agencyStage == AgencyStage.decide;
+    return Stack(
+      key: _sceneKey,
+      clipBehavior: Clip.none,
+      children: [
+        if (decide) _stump(layout.pedestalRect, 'B', 'grove-pedestal'),
+        for (final s in [0, 1])
+          _stump(layout.stumpRect(s), s == 0 ? 'A' : 'B', 'grove-stump-$s'),
+        if (round != null && !decide)
+          for (final s in [0, 1]) ..._buildPair(layout, s),
+        if (round != null && decide) ..._buildDecide(layout),
+        _buildCharacter(layout, piper: true),
+        _buildCharacter(layout, piper: false),
+        if (round != null && _game.agencyStage == AgencyStage.explore)
+          for (final s in [0, 1])
+            if (_game.bubblesShown || _game.burstStump == s)
+              _buildBubble(layout, s),
+        if (_game.showArrow)
+          Positioned.fromRect(
+            rect: ContinueBar.rectFor(layout.screen, layout.insets),
+            child: ContinueBar(onTap: _game.tapArrow),
+          ),
+      ],
+    );
+  }
+
+  Widget _stump(Rect rect, String which, String key) => Positioned.fromRect(
+    key: ValueKey(key),
+    rect: rect,
+    child: Image.asset(
+      'assets/images/backgrounds/props/Stump$which.png',
+      fit: BoxFit.fill,
+    ),
+  );
+
+  /// Stump [stump]'s pair: identical on the round's same-stump, different
+  /// on the other. The identical pair is ONE card region drawn twice.
+  List<Widget> _buildPair(GroveLayout layout, int stump) {
+    final round = _game.currentRound!;
+    final identical = stump == round.sameStump;
+    final lit = _game.highlightStump == stump;
+    final answered = _game.answeredStump == stump;
+    return [
+      for (final card in [0, 1])
+        _placed(
+          key: 'grove-card-$stump-$card',
+          rect: _answerShift(
+            layout.pairCard(stump, card),
+            card: card,
+            answered: answered,
+            together: identical,
+            layout: layout,
+          ),
+          child: GestureDetector(
+            onTap: () => _game.tapPair(stump),
+            child: _bouncing(
+              _game.bouncesOf(stump),
+              _GroveCard(
+                instrument: round.instrument,
+                variant: identical ? 0 : card,
+                glow: lit || answered,
+              ),
+            ),
+          ),
+        ),
+    ];
+  }
+
+  /// Explore's answer, shown on the pair: matching cards slide together,
+  /// different ones apart (spec §7).
+  Rect _answerShift(
+    Rect r, {
+    required int card,
+    required bool answered,
+    required bool together,
+    required GroveLayout layout,
+  }) {
+    if (!answered) return r;
+    final toward = card == 0 ? 1.0 : -1.0;
+    final dx = together ? toward * layout.cardGap : -toward * layout.cardGap;
+    return r.shift(Offset(dx, 0));
+  }
+
+  List<Widget> _buildDecide(GroveLayout layout) {
+    final round = _game.currentRound!;
+    final placed = _game.placedCandidate;
+    return [
+      // The reference, and the empty place beside it.
+      _placed(
+        key: 'grove-reference',
+        rect: layout.pedestalCard(0),
+        child: _GroveCard(
+          instrument: round.instrument,
+          variant: round.referenceVariant,
+          glow: placed != null,
+        ),
+      ),
+      if (placed == null)
+        Positioned.fromRect(
+          rect: layout.pedestalCard(1),
+          child: OrderingSlot(
+            key: const ValueKey('grove-slot'),
+            state: _hovering ? SlotState.hovering : SlotState.empty,
+            size: layout.cardSize,
+          ),
+        ),
+      for (final side in [0, 1]) _buildCandidate(layout, side),
+    ];
+  }
+
+  Widget _buildCandidate(GroveLayout layout, int side) {
+    final round = _game.currentRound!;
+    final card = _GroveCard(
+      instrument: round.instrument,
+      variant: round.candidateVariant(side),
+      glow: _game.placedCandidate == side,
+    );
+    if (_game.placedCandidate == side) {
+      return _placed(
+        key: 'grove-candidate-$side',
+        rect: layout.pedestalCard(1),
+        child: card,
+      );
+    }
+    final rect = layout.candidateCard(side);
+    final slot = {0: layout.pedestalCard(1)};
+    final radius = DropSnap.radiusFor(layout.cardWidth);
+    int? landsOn(Offset globalTopLeft) {
+      final scene = _sceneKey.currentContext?.findRenderObject();
+      if (scene is! RenderBox) return null;
+      final centre =
+          scene.globalToLocal(globalTopLeft) +
+          Offset(layout.cardWidth / 2, layout.cardHeight / 2);
+      return DropSnap.resolve(centre, slot, radius);
+    }
+
+    final tappable = GestureDetector(
+      onTap: () => _game.tapCandidate(side),
+      child: _bouncing(_game.bouncesOf(2 + side), card),
+    );
+    return _placed(
+      key: 'grove-candidate-$side',
+      rect: rect,
+      child: !_game.canDrop
+          ? tappable
+          : Draggable<int>(
+              data: side,
+              // The card is held by its centre, so the lit slot (judged
+              // from the finger) and the landing (judged from the card)
+              // always agree: a lit slot always accepts (card 221).
+              dragAnchorStrategy: (_, _, _) =>
+                  Offset(layout.cardWidth / 2, layout.cardHeight / 2),
+              onDragUpdate: (d) {
+                final topLeft =
+                    d.globalPosition -
+                    Offset(layout.cardWidth / 2, layout.cardHeight / 2);
+                final hover = landsOn(topLeft) != null;
+                if (hover != _hovering) setState(() => _hovering = hover);
+              },
+              onDragEnd: (d) {
+                setState(() => _hovering = false);
+                if (landsOn(d.offset) != null) {
+                  _game.dropCandidate(side);
+                } else {
+                  final scene =
+                      _sceneKey.currentContext?.findRenderObject()
+                          as RenderBox?;
+                  if (scene == null) return;
+                  final centre =
+                      scene.globalToLocal(d.offset) +
+                      Offset(layout.cardWidth / 2, layout.cardHeight / 2);
+                  final miss = DropSnap.nearest(centre, slot);
+                  if (miss != null) _game.missDrop(miss.distance);
+                }
+              },
+              feedback: SizedBox.fromSize(size: layout.cardSize, child: card),
+              childWhenDragging: Opacity(opacity: 0.3, child: card),
+              child: tappable,
+            ),
+    );
+  }
+
+  /// A card at [rect], sliding there when it moves.
+  Widget _placed({
+    required String key,
+    required Rect rect,
+    required Widget child,
+  }) => AnimatedPositioned.fromRect(
+    key: ValueKey(key),
+    rect: rect,
+    duration: const Duration(milliseconds: 450),
+    curve: Curves.easeOutBack,
+    child: child,
+  );
+
+  /// A little bounce each time [count] goes up — a tap acknowledged, nothing
+  /// answered.
+  Widget _bouncing(int count, Widget child) => count == 0
+      ? child
+      : child
+            .animate(key: ValueKey(count))
+            .scaleXY(
+              begin: 1,
+              end: 1.08,
+              duration: const Duration(milliseconds: 120),
+            )
+            .then()
+            .scaleXY(
+              begin: 1.08,
+              end: 1,
+              duration: const Duration(milliseconds: 180),
+            );
+
+  Widget _buildBubble(GroveLayout layout, int stump) {
+    final c = layout.bubbleCentre(stump);
+    const hit = GroveLayout.bubbleHit;
+    return Positioned(
+      key: ValueKey('grove-bubble-$stump'),
+      left: c.dx - hit / 2,
+      top: c.dy - hit / 2,
+      child: AnswerBubble(
+        size: GroveLayout.bubbleSize,
+        hitSize: hit,
+        bursting: _game.burstStump == stump,
+        wiggles: _game.wigglesOf(stump),
+        // Asleep until both melodies have played; then both wake together.
+        awake: _game.bubblesActive || _game.burstStump == stump,
+        onPop: _game.bubblesActive ? () => _game.popBubble(stump) : null,
+      ),
+    );
+  }
+
+  Widget _buildCharacter(GroveLayout layout, {required bool piper}) {
+    final art = piper ? CharacterArt.piper : CharacterArt.clef;
+    final height = piper ? layout.piperHeight : layout.clefHeight;
+    final width = piper ? layout.piperWidth : layout.clefWidth;
+    final centre = piper ? layout.piperCentreX : layout.clefCentreX;
+    return Positioned(
+      key: ValueKey(piper ? 'grove-piper' : 'grove-clef'),
+      left: centre - width / 2,
+      width: width,
+      bottom: layout.screen.height - layout.feetY,
+      child: GestureDetector(
+        // Hear both melodies again. Never a word: the Grove is silent.
+        onTap: _game.replay,
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: CharacterSprite(
+            art: art,
+            pose: _game.resolved && _game.agencyStage != AgencyStage.observe
+                ? CharacterPose.celebrating
+                : CharacterPose.speaking,
+            mouth: MouthFrame.closed,
+            height: height,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One card: [variant] (0 or 1) of [instrument]'s sheet, fitted to its box.
+class _GroveCard extends StatelessWidget {
+  final HighLowInstrument instrument;
+  final int variant;
+  final bool glow;
+
+  const _GroveCard({
+    required this.instrument,
+    required this.variant,
+    this.glow = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final sheet = cardSheets[instrument.name]!;
+    final (l, t, w, h) = sheet.cards[variant];
+    // Lit: a gold ring and glow round the card — the same on both cards of
+    // a pair, and the same for a matching pair as a different one.
+    return AnimatedContainer(
+      duration: AppAnimations.medium,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: glow
+            ? [
+                BoxShadow(
+                  color: AppColors.gold.withValues(alpha: 0.9),
+                  blurRadius: 22,
+                  spreadRadius: 5,
+                ),
+              ]
+            : const [],
+      ),
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: glow ? AppColors.gold : const Color(0x00000000),
+          width: 4,
+        ),
+      ),
+      child: Center(
+        child: AspectRatio(
+          aspectRatio: w / h,
+          child: ImageRegion(
+            art: ArtRef(
+              sheet.asset,
+              image: Size(sheet.width.toDouble(), sheet.height.toDouble()),
+              region: Rect.fromLTWH(
+                l.toDouble(),
+                t.toDouble(),
+                w.toDouble(),
+                h.toDouble(),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Cooper's level picker: the Grove is a dev-profile play-test for now.
+class _LevelGate extends StatelessWidget {
+  final ValueChanged<AgencyStage> onStart;
+  const _LevelGate({required this.onStart});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.ivory,
+      body: SafeArea(
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Matching Grove (T1, silent)',
+                style: AppTypography.heading2,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final stage in AgencyStage.values)
+                    Padding(
+                      padding: const EdgeInsets.all(AppSpacing.sm),
+                      child: FilledButton(
+                        key: ValueKey('grove-start-${stage.name}'),
+                        onPressed: () => onStart(stage),
+                        child: Text(stage.label),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              TextButton(
+                onPressed: () => context.go(AppRoutes.home),
+                child: const Text('Back'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

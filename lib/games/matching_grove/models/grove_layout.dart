@@ -1,0 +1,214 @@
+import 'dart:math' as math;
+
+import 'package:flutter/painting.dart';
+
+import '../../high_low/models/scene_layout.dart';
+import '../../high_low/widgets/character_art.dart';
+
+/// Where everything sits in the Matching Grove (MATCHING_GROVE_SPEC.md §2,
+/// §5; SAME_OR_DIFFERENT.md A1, A2). Landscape, in logical points.
+///
+/// Back to front: the far grove, the drifting notes, the near trunks, then
+/// stumps, cards, characters and UI — so the notes pass behind the trunks
+/// and nothing a child taps is ever behind a tree.
+///
+/// Observe and Explore: two stumps, a whole PAIR of cards on each, Piper at
+/// the left and Clef at the right, both facing in.
+///
+/// Decide: a raised PEDESTAL at the back (a stump, scaled up — Cooper,
+/// 2026-11-29) holding the reference card and the empty place, and the two
+/// stumps in front holding one candidate each.
+///
+/// Character size is THIS SCREEN'S (A2: never matched to another game).
+class GroveLayout {
+  final Size screen;
+  final EdgeInsets insets;
+
+  const GroveLayout(this.screen, {this.insets = EdgeInsets.zero});
+
+  /// The smallest card a small child's finger can be expected to hit (the
+  /// app's floor, as the other games).
+  static const double minTouchTarget = 64;
+
+  /// Width over height of a card (the sheets' cards are 683–769 by 958–964).
+  static const double cardAspect = 0.74;
+
+  /// Stump art (StumpA.png): its size, and the share of its width that is
+  /// the flat top a card can stand on — measured off the art's top ellipse.
+  static const Size stumpArt = Size(1512, 794);
+  static const double stumpTopShare = 0.70;
+
+  /// Down from the stump art's top edge to the middle of its flat top, as a
+  /// share of its height: where a card's foot stands.
+  static const double stumpFootFraction = 0.22;
+
+  double get _margin => screen.width * 0.02;
+
+  // ---- the characters ----
+
+  /// Piper: a share of the height, for this crowded screen (A2).
+  /// 0.48, not 0.5: at half the height the SE's cards came out at 63.3 pt,
+  /// under the touch floor.
+  double get piperHeight => screen.height * 0.48;
+
+  /// Clef: smaller, as on the other screens' platforms.
+  double get clefHeight => screen.height * 0.30;
+
+  double _widest(CharacterArt art, double height) {
+    final widest = [
+      art.frameSize.width,
+      art.celebrationSize.width,
+      art.thinkingSize.width,
+    ].reduce(math.max);
+    return widest * height / art.frameSize.height;
+  }
+
+  double get piperWidth => _widest(CharacterArt.piper, piperHeight);
+  double get clefWidth => _widest(CharacterArt.clef, clefHeight);
+
+  /// Both stand on the ground line, at the outer edges, facing in.
+  double get piperCentreX => insets.left + _margin + piperWidth / 2;
+  double get clefCentreX =>
+      screen.width - insets.right - _margin - clefWidth / 2;
+  double get feetY => screen.height - screen.height * 0.04;
+
+  // ---- the band the stumps share ----
+
+  double get _bandLeft => piperCentreX + piperWidth / 2 + _margin;
+  double get _bandRight => clefCentreX - clefWidth / 2 - _margin;
+  double get bandWidth => _bandRight - _bandLeft;
+
+  /// Between the two stumps.
+  double get _stumpGap => screen.width * 0.03;
+
+  /// The ground line: where the stumps' tops sit.
+  double get stumpTopY => screen.height * 0.62;
+
+  // ---- the cards ----
+
+  /// A card's height: as big as two stumps of two cards each fit the band,
+  /// up to a third of the screen's height.
+  double get cardHeight {
+    // stump = pair / topShare; pair = 2.1 card widths; two stumps + gap.
+    final perCardWidth = (bandWidth - _stumpGap) / 2 * stumpTopShare / 2.1;
+    return math.min(screen.height * 0.33, perCardWidth / cardAspect);
+  }
+
+  double get cardWidth => cardHeight * cardAspect;
+  Size get cardSize => Size(cardWidth, cardHeight);
+
+  /// The space between the two cards of a pair.
+  double get cardGap => cardWidth * 0.10;
+
+  double get pairWidth => 2 * cardWidth + cardGap;
+
+  // ---- the stumps (Observe, Explore; Decide's lower two) ----
+
+  double get stumpWidth => pairWidth / stumpTopShare;
+  double get stumpHeight => stumpWidth * stumpArt.height / stumpArt.width;
+
+  /// The centre of stump [index] (0 left, 1 right).
+  double stumpX(int index) {
+    final total = 2 * stumpWidth + _stumpGap;
+    final left = _bandLeft + (bandWidth - total) / 2 + stumpWidth / 2;
+    return left + index * (stumpWidth + _stumpGap);
+  }
+
+  Rect stumpRect(int index) => Rect.fromLTWH(
+    stumpX(index) - stumpWidth / 2,
+    stumpTopY,
+    stumpWidth,
+    stumpHeight,
+  );
+
+  /// Where a card's foot stands on stump [index].
+  double get cardFootY => stumpTopY + stumpHeight * stumpFootFraction;
+
+  /// Card [card] (0 left, 1 right) of stump [stump]'s pair.
+  Rect pairCard(int stump, int card) {
+    final left = stumpX(stump) - pairWidth / 2 + card * (cardWidth + cardGap);
+    return Rect.fromLTWH(left, cardFootY - cardHeight, cardWidth, cardHeight);
+  }
+
+  /// Explore's bubbles: ONE height for both (nothing may mark one out),
+  /// just above the cards, clear of the top bar.
+  static const double bubbleSize = 38;
+  static const double bubbleHit = 60;
+
+  double get bubbleCentreY {
+    final above = cardFootY - cardHeight - bubbleHit / 2;
+    final belowBar = insets.top + SceneLayout.topBarClearance + bubbleHit / 2;
+    return math.max(above, belowBar);
+  }
+
+  Offset bubbleCentre(int stump) => Offset(stumpX(stump), bubbleCentreY);
+
+  // ---- Decide ----
+
+  /// The pedestal's scale against a lower stump. Its top must hold TWO
+  /// cards side by side — the reference and the empty place — with room
+  /// either side.
+  static const double pedestalScale = 1.15;
+
+  double get pedestalWidth => stumpWidth * pedestalScale;
+  double get pedestalHeight => pedestalWidth * stumpArt.height / stumpArt.width;
+
+  /// The pedestal stands farther back, so its base is higher on the screen
+  /// than the lower stumps': its top sits this far above theirs.
+  double get pedestalRise => cardHeight * 0.95;
+
+  double get pedestalTopY => stumpTopY - pedestalRise;
+
+  Rect get pedestalRect => Rect.fromLTWH(
+    screen.width / 2 -
+        pedestalWidth / 2 +
+        (_bandLeft + _bandRight - screen.width) / 2,
+    pedestalTopY,
+    pedestalWidth,
+    pedestalHeight,
+  );
+
+  double get pedestalX => pedestalRect.center.dx;
+
+  /// The pedestal's usable top, for the two cards: how wide it is.
+  double get pedestalTopWidth => pedestalWidth * stumpTopShare;
+
+  double get _pedestalFootY =>
+      pedestalTopY + pedestalHeight * stumpFootFraction;
+
+  /// The reference card (0) and the empty place (1), on the pedestal.
+  Rect pedestalCard(int place) {
+    final left = pedestalX - pairWidth / 2 + place * (cardWidth + cardGap);
+    return Rect.fromLTWH(
+      left,
+      _pedestalFootY - cardHeight,
+      cardWidth,
+      cardHeight,
+    );
+  }
+
+  /// Candidate [side]'s card, alone on lower stump [side] — pushed out to
+  /// the stump's outer half, clear of the pedestal behind.
+  Rect candidateCard(int side) => Rect.fromLTWH(
+    stumpX(side) - cardWidth / 2,
+    cardFootY - cardHeight,
+    cardWidth,
+    cardHeight,
+  );
+
+  // ---- the drifting notes (SAME_OR_DIFFERENT.md: outer thirds only) ----
+
+  /// Where side [side]'s notes rise from, among its trunks: three spots in
+  /// the outer third, the same for every melody.
+  List<Offset> noteSpots(int side) {
+    final w = screen.width, h = screen.height;
+    final xs = [0.07, 0.17, 0.26];
+    final ys = [0.42, 0.30, 0.48];
+    return [
+      for (var i = 0; i < 3; i++)
+        Offset(side == 0 ? w * xs[i] : w * (1 - xs[i]), h * ys[i]),
+    ];
+  }
+
+  double get noteSize => screen.height * 0.22;
+}
