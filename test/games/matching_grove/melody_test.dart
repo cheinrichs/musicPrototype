@@ -197,6 +197,55 @@ void main() {
       );
     });
 
+    for (final tier in [
+      GroveTier.t3,
+      GroveTier.t4,
+      GroveTier.t5,
+      GroveTier.t6,
+    ]) {
+      test('a ${tier.label} "different" pair KEEPS THE CONTOUR and moves '
+          'only the ${tier.atMiddle ? 'middle' : 'last'} note, by '
+          '${tier.index < 4 ? 'an interval change' : 'a small change'}', () {
+        final changes = tier.index < 4
+            ? GroveGenerator.intervalChange
+            : GroveGenerator.smallChange;
+        final moved = tier.atMiddle ? 1 : 2;
+        final g = GroveGenerator(random: math.Random(tier.index));
+        var differents = 0;
+        for (var n = 0; n < 300; n++) {
+          for (final r in g.set(2, tier: tier)) {
+            for (final m in [...r.melodyA, ...r.melodyB]) {
+              expect(GroveGenerator.notesFor(r.instrument), contains(m));
+            }
+            if (r.same) continue;
+            differents++;
+            expect(contourOf(r.melodyA), contourOf(r.melodyB));
+            expect(contourOf(r.melodyA), isNot(contains(0)));
+            for (var i = 0; i < 3; i++) {
+              if (i == moved) {
+                expect(changes, contains((r.melodyA[i] - r.melodyB[i]).abs()));
+              } else {
+                expect(r.melodyA[i], r.melodyB[i]);
+              }
+            }
+            for (final m in [r.melodyA, r.melodyB]) {
+              for (var i = 1; i < 3; i++) {
+                expect(
+                  (m[i] - m[i - 1]).abs(),
+                  lessThanOrEqualTo(GroveGenerator.maxChangedStep),
+                );
+              }
+            }
+          }
+        }
+        expect(differents, greaterThan(200));
+        final eligible = GroveGenerator.eligibleFor(tier);
+        expect(eligible.length, greaterThanOrEqualTo(8));
+        // ignore: avoid_print
+        print('${tier.label} instruments: ${eligible.length}');
+      });
+    }
+
     test('every note is one the instrument really has — and never the '
         'xylophone\'s quieter low end', () {
       final g = GroveGenerator(random: math.Random(9));

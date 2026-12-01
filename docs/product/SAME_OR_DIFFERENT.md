@@ -12,10 +12,15 @@ level.
 - **Melodies:** `audio/melody_renderer.dart` mixes real note samples into one
   buffer at fixed sample positions from ONE template, so §13's guard 2
   (identical timing) is structural. A "same" pair is one buffer played twice.
-- **Tiers:** T1 (contour, last note) and T2 (contour, middle note). T3–T6 wait
-  on Cooper's interval sizes.
+- **Tiers:** all six of §13. T1 and T2 turn the contour (last note, middle
+  note); T3–T6 keep the contour and move one note (last, middle, last,
+  middle), every step keeping its direction. All six play on all ten card
+  instruments.
 - **Starting guesses for Cooper's ear** (each one constant): "wide" steps 4–7
-  semitones (`GroveGenerator.wideSteps`); notes 420 ms, onsets 460 ms apart,
+  semitones (`GroveGenerator.wideSteps`); T3–T6 reference steps 2–7
+  (`intervalSteps`); the T3/T4 change 3–4 semitones (`intervalChange`); the
+  T5/T6 change a whole tone, with a semitone the next rung if he wants it
+  harder (`smallChange`); no changed step wider than 9 (`maxChangedStep`); notes 420 ms, onsets 460 ms apart,
   60 ms fade (`MelodyTemplate.standard`); 700 ms between the two melodies
   (`GroveGameState.melodyGap`).
 - **Observe's arrow:** once both pairs have been touched (§12's open threshold).

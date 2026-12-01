@@ -7,17 +7,48 @@ import '../../high_low/models/high_low_instrument.dart';
 /// The Matching Grove's tiers (MATCHING_GROVE_SPEC.md §13). Three notes at
 /// every tier; the ladder describes how hard the DIFFERENT pairs are.
 ///
-/// T1 and T2 are built: both change the CONTOUR, by wide steps, which
-/// needs nothing more from Cooper. T3–T6 change one interval and wait on
-/// his interval sizes (§13, "still to set").
+/// All six are built. T1 and T2 change the CONTOUR, by wide steps. T3–T6
+/// keep the contour and change one interval, by the sizes in
+/// [GroveGenerator.intervalChange] and [GroveGenerator.smallChange]:
+/// ⚠️ STARTING VALUES for Cooper's ear (§13, "still to set"), like
+/// [GroveGenerator.wideSteps]. The zigzag holds: odd tiers change the LAST
+/// note, even tiers the MIDDLE one.
 enum GroveTier {
   /// The CONTOUR changes, with wide intervals, at the LAST note.
   t1,
 
   /// The CONTOUR changes, with wide intervals, at the MIDDLE note.
-  t2;
+  t2,
+
+  /// The contour is KEPT; one interval differs, at the LAST note.
+  t3,
+
+  /// The contour is kept; one interval differs, at the MIDDLE note.
+  t4,
+
+  /// The contour is kept; a SMALL interval difference, at the LAST note.
+  t5,
+
+  /// The contour is kept; a small interval difference, at the MIDDLE note.
+  t6;
 
   String get label => 'T${index + 1}';
+
+  /// Whether the change falls on the middle note (else the last).
+  bool get atMiddle => index.isOdd;
+
+  /// Whether the change turns the contour (T1, T2) or keeps it.
+  bool get turnsContour => index < 2;
+
+  /// What the picker calls it.
+  String get pickerLabel => switch (this) {
+    GroveTier.t1 => 'T1: shape, last note',
+    GroveTier.t2 => 'T2: shape, middle note',
+    GroveTier.t3 => 'T3: leap, last note',
+    GroveTier.t4 => 'T4: leap, middle note',
+    GroveTier.t5 => 'T5: small, last note',
+    GroveTier.t6 => 'T6: small, middle note',
+  };
 }
 
 /// Notes per melody, at every tier (§13: "3 notes is the amount to keep").
@@ -90,6 +121,24 @@ class GroveGenerator {
   /// ear (§13, "still to set"): from a major third to a fifth.
   static const wideSteps = [4, 5, 6, 7];
 
+  /// The steps of a T3–T6 REFERENCE melody, in semitones: a whole tone to a
+  /// fifth. ⚠️ A starting guess, like [wideSteps].
+  static const intervalSteps = [2, 3, 4, 5, 6, 7];
+
+  /// How far the changed note moves at T3 and T4, in semitones (a minor to
+  /// a major third), keeping the contour. ⚠️ A STARTING VALUE for Cooper's
+  /// ear.
+  static const intervalChange = [3, 4];
+
+  /// How far it moves at T5 and T6: a whole tone. ⚠️ A STARTING VALUE. A
+  /// semitone is the obvious harder rung, left out until Cooper hears this:
+  /// his "tricky" is the TOP of a children's ladder (T6), never the middle.
+  static const smallChange = [2];
+
+  /// The widest step a changed melody may take, in semitones, so a kept
+  /// contour never becomes a leap no reference makes.
+  static const maxChangedStep = 9;
+
   /// The instruments with a card sheet the Grove can show. Not the tuba
   /// (four usable notes: no room for a three-note melody), and not the
   /// drums (unpitched; their place is undecided).
@@ -130,7 +179,65 @@ class GroveGenerator {
   ) => switch (tier) {
     GroveTier.t1 => _lastNotePairs(notes),
     GroveTier.t2 => _middleNotePairs(notes),
+    GroveTier.t3 || GroveTier.t5 => _keptContourPairs(
+      notes,
+      tier == GroveTier.t3 ? intervalChange : smallChange,
+      middle: false,
+    ),
+    GroveTier.t4 || GroveTier.t6 => _keptContourPairs(
+      notes,
+      tier == GroveTier.t4 ? intervalChange : smallChange,
+      middle: true,
+    ),
   };
+
+  /// T3–T6: the reference moves by two [intervalSteps]; the different
+  /// melody moves ONE note (the last, or with [middle] the middle) by one of
+  /// [changes] semitones, up or down, so that EVERY step keeps its
+  /// direction: the contour is identical, only an interval differs. Moving
+  /// the middle note changes both steps around it (it is one note that
+  /// moved, §13 "where").
+  static List<(List<int>, List<int>)> _keptContourPairs(
+    Set<int> notes,
+    List<int> changes, {
+    required bool middle,
+  }) {
+    bool fine(int step, int sign) =>
+        step.sign == sign && step.abs() <= maxChangedStep;
+    final pairs = <(List<int>, List<int>)>[];
+    for (final n0 in notes) {
+      for (final s1 in [-1, 1]) {
+        for (final w1 in intervalSteps) {
+          final n1 = n0 + s1 * w1;
+          if (!notes.contains(n1)) continue;
+          for (final s2 in [-1, 1]) {
+            for (final w2 in intervalSteps) {
+              final n2 = n1 + s2 * w2;
+              if (!notes.contains(n2)) continue;
+              for (final d in changes) {
+                for (final dir in [-1, 1]) {
+                  if (middle) {
+                    final moved = n1 + dir * d;
+                    if (!notes.contains(moved)) continue;
+                    if (!fine(moved - n0, s1) || !fine(n2 - moved, s2)) {
+                      continue;
+                    }
+                    pairs.add(([n0, n1, n2], [n0, moved, n2]));
+                  } else {
+                    final moved = n2 + dir * d;
+                    if (!notes.contains(moved)) continue;
+                    if (!fine(moved - n1, s2)) continue;
+                    pairs.add(([n0, n1, n2], [n0, n1, moved]));
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    return pairs;
+  }
 
   /// T2: the reference moves by two wide steps; the different melody keeps
   /// its FIRST and LAST notes and moves its middle note to the other side of

@@ -491,20 +491,31 @@ class _LevelGateState extends State<_LevelGate> {
               const SizedBox(height: AppSpacing.md),
               // The tier: which kind of difference the "different" pairs
               // have (MATCHING_GROVE_SPEC.md §13).
-              SegmentedButton<GroveTier>(
-                key: const ValueKey('grove-tier'),
-                segments: [
-                  for (final t in GroveTier.values)
-                    ButtonSegment(
-                      value: t,
-                      label: Text(switch (t) {
-                        GroveTier.t1 => 'T1: last note',
-                        GroveTier.t2 => 'T2: middle note',
-                      }),
-                    ),
-                ],
-                selected: {_tier},
-                onSelectionChanged: (s) => setState(() => _tier = s.single),
+              // Six tiers in two rows of three, so they fit an SE.
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: Wrap(
+                  key: const ValueKey('grove-tier'),
+                  alignment: WrapAlignment.center,
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    for (final t in GroveTier.values)
+                      SizedBox(
+                        width: 200,
+                        child: ChoiceChip(
+                          key: ValueKey('grove-tier-${t.name}'),
+                          visualDensity: VisualDensity.compact,
+                          label: SizedBox(
+                            width: double.infinity,
+                            child: Text(t.pickerLabel),
+                          ),
+                          selected: _tier == t,
+                          onSelected: (_) => setState(() => _tier = t),
+                        ),
+                      ),
+                  ],
+                ),
               ),
               const SizedBox(height: AppSpacing.md),
               Row(

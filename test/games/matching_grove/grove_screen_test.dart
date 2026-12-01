@@ -125,11 +125,12 @@ void main() {
     addTearDown(tester.view.reset);
     final game = GroveGameState(audio: _FakeGrove(), random: math.Random(1));
     await tester.pumpWidget(MaterialApp(home: _PickerHost(game: game)));
-    await tester.tap(find.text('T2: middle note'));
+    expect(tester.takeException(), isNull, reason: 'six tiers fit an SE');
+    await tester.tap(find.byKey(const ValueKey('grove-tier-t6')));
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('grove-start-explore')));
     await tester.pump();
-    expect(game.tier, GroveTier.t2);
+    expect(game.tier, GroveTier.t6);
     expect(game.agencyStage, AgencyStage.explore);
     await tester.pumpWidget(const SizedBox());
     game.dispose();
