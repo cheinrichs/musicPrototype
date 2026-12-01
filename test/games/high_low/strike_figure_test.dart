@@ -124,7 +124,10 @@ void main() {
         await tester.pump(const Duration(milliseconds: 1000));
       }
       final kinds = audio.events.map((e) => e.split(':').first).toList();
-      expect(kinds.take(8), [
+      // The opening first (an instruction before the notes), then each
+      // instrument's three strikes and THEN its name.
+      expect(kinds.take(9), [
+        'line',
         'note',
         'note',
         'note',

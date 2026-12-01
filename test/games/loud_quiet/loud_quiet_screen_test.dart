@@ -302,8 +302,9 @@ void main() {
     expect((at.dx - end.dx).abs(), lessThan(4));
     expect(tester.takeException(), isNull);
     await finish(tester);
-    // The next round's six-second guidance runs past [finish]'s wait.
-    await tester.pump(const Duration(seconds: 3));
+    // The next round's guidance (6 s) and stall wait (8 s) run past
+    // [finish]'s wait.
+    await tester.pump(const Duration(seconds: 10));
   });
 
   testWidgets('TWO BUBBLES, LEVEL AND DRAWN, EVERY ROUND: the bubble that '

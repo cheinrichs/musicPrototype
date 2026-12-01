@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../../../audio/audio_controller.dart';
 import '../../../audio/sfx_type.dart';
 import '../../../audio/strike_figure.dart';
+import '../../../audio/voice_line.dart';
 import '../../../models/concept_tier.dart';
 import '../../../models/game_status.dart';
 import '../../../models/pitch_direction.dart';
@@ -186,7 +187,22 @@ class OrderingGameState extends ChangeNotifier {
     _playingIndex = null;
     _status = GameStatus.playing;
     notifyListeners();
-    unawaited(_runSequence(token));
+    unawaited(_speakThenPlay(token));
+  }
+
+  /// The round's line BEFORE its notes (voice rule 4), one character per
+  /// round, alternating — Piper first, as the Doc lists them. Each says the
+  /// full line, leading with her own pole. A tap during it stops the line
+  /// and the notes it would have led into: the child is already listening.
+  Future<void> _speakThenPlay(int roundToken) async {
+    final sequence = _sequenceToken;
+    await _audio.playVoiceLineAndAwait(
+      _promptIndex.isEven
+          ? VoiceLine.hlPiperOrderLowestFirst
+          : VoiceLine.hlClefOrderHighestFirst,
+    );
+    if (roundToken != _roundToken || sequence != _sequenceToken) return;
+    await _runSequence(roundToken);
   }
 
   void _advanceOrComplete() {
@@ -275,6 +291,7 @@ class OrderingGameState extends ChangeNotifier {
     }
     _replaysUsed++;
     _audio.stopCurrentNote();
+    _audio.stopCurrentClip();
     unawaited(_runSequence(_roundToken));
   }
 
@@ -282,6 +299,7 @@ class OrderingGameState extends ChangeNotifier {
   void tapInstrument(int note) {
     final round = _round;
     if (round == null || note < 0 || note >= round.notes.length) return;
+    _audio.stopCurrentClip();
     _cancelSequence();
     unawaited(_play(round.notes[note]));
     _glow(note);
@@ -413,11 +431,13 @@ class OrderingGameState extends ChangeNotifier {
       return;
     }
     _audio.stopCurrentNote();
+    _audio.stopCurrentClip();
     _finishRound(skipped: true);
   }
 
   @override
   void dispose() {
+    _audio.stopCurrentClip();
     _cancelRoundTimers();
     super.dispose();
   }

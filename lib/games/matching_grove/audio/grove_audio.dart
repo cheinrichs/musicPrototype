@@ -59,6 +59,9 @@ class EngineGroveAudio implements GroveAudio {
     HighLowInstrument instrument,
     List<int> midis,
   ) async {
+    // THE GROVE NEVER SPEAKS: a line still sounding from another screen (a
+    // long sign-off, say) stops before any melody is heard here.
+    _audio.stopCurrentClip();
     const template = MelodyTemplate.standard;
     final length = template.lengthOf(midis.length);
     final notes = <Float32List>[];

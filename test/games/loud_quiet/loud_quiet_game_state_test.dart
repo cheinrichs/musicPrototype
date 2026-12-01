@@ -17,6 +17,8 @@ import 'package:ear_trainer/models/round_order.dart';
 import 'package:ear_trainer/models/round_set_length.dart';
 import 'package:ear_trainer/ui/components/answer_bubble.dart';
 
+import '../../audio/timeline_audio.dart';
+
 /// Records every sound asked for — the path and its gain — and plays nothing.
 class _RecordingAudio implements AudioController {
   final List<(String, double)> notes = [];
@@ -330,25 +332,24 @@ void main() {
       game.dispose();
     });
 
-    testWidgets('tapping the character who is not asking giggles, then the '
-        'sounds; the asking one goes straight to the sounds (card 195)', (
-      tester,
-    ) async {
+    testWidgets('tapping the character who is not asking goes straight to '
+        'the sounds (the giggle is retired); the asking one repeats her cue, '
+        'then the sounds (card 195)', (tester) async {
       final audio = _RecordingAudio();
       final game = _game(audio, stage: AgencyStage.explore)..startGame();
       await _playThrough(tester);
       final askerIsPiper = !game.asksLoud;
+      final cue = audio.lines.single;
+      audio.lines.clear();
       audio.notes.clear();
       game.tapCharacter(piper: !askerIsPiper);
-      await tester.pump();
-      expect(audio.lines.single, askerIsPiper ? 'giggleClef' : 'gigglePiper');
       await _playThrough(tester);
+      expect(audio.lines, isEmpty);
       expect(audio.notes, hasLength(2));
-      audio.lines.clear();
       audio.notes.clear();
       game.tapCharacter(piper: askerIsPiper);
       await _playThrough(tester);
-      expect(audio.lines, isEmpty);
+      expect(audio.lines, [cue]);
       expect(audio.notes, hasLength(2));
       game.dispose();
     });
@@ -542,13 +543,14 @@ void main() {
       final audio = _RecordingAudio();
       final game = _game(audio, stage: AgencyStage.explore)..startGame();
       await _playThrough(tester);
+      audio.lines.clear(); // the round's cue
       final target = game.currentRound!.targetSide;
       game.popBubble(1 - target);
       expect(game.wigglesOf(1 - target), 1);
       expect(game.burstSide, isNull);
       expect(audio.lines, isEmpty, reason: 'one is never a pattern');
       game.popBubble(1 - target);
-      expect(audio.lines, hasLength(1));
+      expect(audio.lines.single, game.asksLoud ? 'clefHmm' : 'piperHmm');
       expect(game.isConsidering, isTrue);
       await tester.pump(LoudQuietGameState.retryMinimum);
       expect(game.isConsidering, isFalse);
@@ -742,6 +744,155 @@ void main() {
       expect(game.records, hasLength(game.totalPrompts));
       game.dispose();
     });
+  });
+
+  group('THE VOICE LINES, wired 2026-12-01: rule 4 (talk in the gaps), who '
+      'says what, and when', () {
+    LoudQuietGameState make(
+      TimelineAudio audio,
+      AgencyStage stage, {
+      int seed = 1,
+      int step = 0,
+      int rounds = 4,
+    }) => LoudQuietGameState(
+      audio: audio,
+      random: math.Random(seed),
+      agencyStage: stage,
+      step: step,
+      totalPrompts: rounds,
+      roundOrder: RoundOrder.blocked,
+    );
+
+    Future<void> settle(WidgetTester tester, LoudQuietGameState game) async {
+      for (var i = 0; i < 80 && game.status != GameStatus.awaitingInput; i++) {
+        await tester.pump(const Duration(milliseconds: 250));
+      }
+    }
+
+    Future<void> close(
+      WidgetTester tester,
+      LoudQuietGameState game,
+      TimelineAudio audio,
+    ) async {
+      game.dispose();
+      audio.close();
+      await tester.pump(const Duration(seconds: 12));
+    }
+
+    for (var seed = 1; seed <= 8; seed++) {
+      testWidgets('A0, seed $seed: the opening, each sound THEN its name, the '
+          'taps\' names, the reactive line on a second tap, the sign-off — '
+          'nothing over a sound or another line, three strikes included', (
+        tester,
+      ) async {
+        final audio = TimelineAudio();
+        final game = make(audio, AgencyStage.observe, seed: seed)..startGame();
+        await tester.pump();
+        await settle(tester, game);
+        final loud = game.currentRound!.loudSide;
+        String name(int side) =>
+            side == loud ? 'lqClefThatsLoud' : 'lqPiperThatsQuiet';
+        expect(audio.lines, ['lqClefTapBoth', name(0), name(1)]);
+        audio.lines.clear();
+        game.tapInstrument(0);
+        await tester.pump(const Duration(seconds: 6));
+        game.tapInstrument(1);
+        await tester.pump(const Duration(seconds: 14));
+        expect(audio.lines, [name(0), name(1), 'lqPiperYouDidIt']);
+        audio.lines.clear();
+        game.tapInstrument(loud);
+        await tester.pump(const Duration(seconds: 5));
+        expect(audio.lines, ['lqClefLookItJump'], reason: 'a second tap');
+        game.tapInstrument(loud);
+        await tester.pump(const Duration(seconds: 5));
+        expect(audio.lines, ['lqClefLookItJump'], reason: 'occasional: once');
+        game.tapArrow();
+        await tester.pump(const Duration(seconds: 5));
+        await settle(tester, game);
+        expect(audio.lines, contains('lqPiperTapBoth'), reason: 'alternates');
+        expect(audio.breaches, isEmpty);
+        await close(tester, game, audio);
+      });
+    }
+
+    testWidgets('A1: the intro line for each character\'s first ask, then the '
+        'after line; a stall brings "Pop a bubble…" once; two wrong pops '
+        'bring "Hmm"; nothing overlaps', (tester) async {
+      final audio = TimelineAudio();
+      final game = make(audio, AgencyStage.explore)..startGame();
+      final cues = <String>[];
+      for (var round = 0; round < 4; round++) {
+        await tester.pump();
+        await settle(tester, game);
+        cues.add(audio.lines.last);
+        if (round == 0) {
+          await tester.pump(LoudQuietGameState.stallDelay);
+          expect(audio.lines.last, 'clefPopWhenDecided');
+          final wrong = 1 - game.currentRound!.targetSide;
+          game.popBubble(wrong);
+          game.popBubble(wrong);
+          await tester.pump();
+          expect(audio.lines.last, 'clefHmm');
+          await tester.pump(const Duration(seconds: 10));
+          expect(
+            audio.lines.where((l) => l == 'clefPopWhenDecided'),
+            hasLength(1),
+          );
+        }
+        game.popBubble(game.currentRound!.targetSide);
+        for (var i = 0; i < 40 && game.currentPromptIndex == round; i++) {
+          await tester.pump(const Duration(milliseconds: 250));
+        }
+      }
+      expect(cues, [
+        'lqClefListenPopLoud',
+        'lqClefPopLoud',
+        'lqPiperListenPopQuiet',
+        'lqPiperPopQuiet',
+      ]);
+      expect(audio.breaches, isEmpty);
+      await close(tester, game, audio);
+    });
+
+    for (final step in [0, 3, 5]) {
+      testWidgets('A2 at step $step: the lock line for each character\'s '
+          'first ask, then "Slide the … one over to the … end"; one wrong drop '
+          'says nothing, two say "Hmm"; nothing overlaps, three instruments '
+          'included', (tester) async {
+        final audio = TimelineAudio();
+        final game = make(audio, AgencyStage.decide, step: step)..startGame();
+        final cues = <String>[];
+        for (var round = 0; round < 4; round++) {
+          await tester.pump();
+          await settle(tester, game);
+          cues.add(audio.lines.last);
+          if (round == 0) {
+            final wrong =
+                (game.currentRound!.targetSide + 1) %
+                game.currentRound!.sideCount;
+            game.dropInstrument(wrong);
+            await tester.pump(const Duration(seconds: 2));
+            expect(audio.lines.last, 'lqClefDialLocked', reason: 'silent');
+            game.dropInstrument(wrong);
+            await tester.pump();
+            expect(audio.lines.last, 'clefHmm');
+            await tester.pump(const Duration(seconds: 2));
+          }
+          game.dropInstrument(game.currentRound!.targetSide);
+          for (var i = 0; i < 40 && game.currentPromptIndex == round; i++) {
+            await tester.pump(const Duration(milliseconds: 250));
+          }
+        }
+        expect(cues, [
+          'lqClefDialLocked',
+          'lqClefSlideLoudFar',
+          'lqPiperDialLocked',
+          'lqPiperSlideQuietNear',
+        ]);
+        expect(audio.breaches, isEmpty);
+        await close(tester, game, audio);
+      });
+    }
   });
 }
 

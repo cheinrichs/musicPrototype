@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -7,11 +6,9 @@ import 'package:ear_trainer/games/high_low/services/prompt_generator.dart';
 import 'package:ear_trainer/games/high_low/widgets/high_low_caption.dart';
 import 'package:ear_trainer/audio/audio_controller.dart';
 import 'package:ear_trainer/audio/sfx_type.dart';
-import 'package:ear_trainer/audio/shared_voice_line.dart';
 import 'package:ear_trainer/audio/spoken_line.dart';
-import 'package:ear_trainer/audio/voice_line.dart';
-import 'package:ear_trainer/games/shared/nudges.dart';
 import 'package:ear_trainer/models/agency_stage.dart';
+import '../../audio/timeline_audio.dart';
 import 'package:ear_trainer/models/concept_tier.dart';
 import 'package:ear_trainer/models/game_status.dart';
 import 'package:ear_trainer/models/pitch_direction.dart';
@@ -679,9 +676,8 @@ void main() {
     // repeats the cue.
     for (final stage in [AgencyStage.explore, AgencyStage.decide]) {
       testWidgets('${stage.name}: the asking character says the cue, then '
-          'the notes play; the other character giggles, never the cue', (
-        tester,
-      ) async {
+          'the notes play; the other character says nothing, never the cue '
+          '(the giggle is retired)', (tester) async {
         final audio = _OrderAudio();
         final state = HighLowGameState(
           totalPrompts: 2,
@@ -713,21 +709,18 @@ void main() {
         for (var i = 0; i < 8; i++) {
           await tester.pump(const Duration(milliseconds: 1200));
         }
-        expect(
-          audio.events.first,
-          askerIsPiper ? 'line:giggleClef' : 'line:gigglePiper',
-        );
-        expect(audio.events, isNot(contains(cue)));
+        expect(audio.events.first, startsWith('note:'));
+        expect(audio.events.where((e) => e.startsWith('line:')), isEmpty);
         // One note per instrument, or three for a short-sounding one (the
         // strike figure).
         expect(
-          audio.events.skip(1),
+          audio.events,
           hasLength(
             state.leftInstrument.introStrikes +
                 state.rightInstrument.introStrikes,
           ),
         );
-        expect(audio.events.skip(1), everyElement(startsWith('note:')));
+        expect(audio.events, everyElement(startsWith('note:')));
         expect(state.instrumentation, isEmpty);
         state.escape();
         expect(state.instrumentation.single.listenAgainCount, 2);
@@ -990,7 +983,6 @@ void main() {
           totalPrompts: 1,
           agencyStage: AgencyStage.explore,
         );
-        addTearDown(state.dispose);
         state.startGame();
         await tester.pump();
         await tester.pump(_introPlaythrough);
@@ -1005,6 +997,7 @@ void main() {
           isNot(contains('tap')),
           reason: 'names no gesture: the bubble replaces tapping (card 231)',
         );
+        state.dispose();
       },
     );
   });
@@ -1549,105 +1542,12 @@ void main() {
     });
   });
 
-  group('shared lines and the five-tap rule, through the game state (Trello '
-      'cards 151 and 183)', () {
-    final nudgeNames = {
-      for (final l in [...NudgePool.clefLines, ...NudgePool.piperLines]) l.name,
-    };
-
-    HighLowGameState stateWith(
-      AgencyStage stage, {
-      Map<SharedVoiceLine, SpokenLine> overrides = const {},
-      _RecordingAudio? audio,
-    }) => HighLowGameState(
-      totalPrompts: 3,
-      agencyStage: stage,
-      roundOrder: RoundOrder.blocked,
-      audio: audio ?? _RecordingAudio(),
-      voiceOverrides: overrides,
-    );
-
-    testWidgets('Explore: four wrong taps, or wrong taps bounced between two '
-        'options, play nothing', (tester) async {
-      final audio = _RecordingAudio();
-      final state = stateWith(AgencyStage.explore, audio: audio);
-      state.startGame();
-      await tester.pump();
-      final wrong = 1 - state.currentPrompt!.targetSide;
-      final target = state.currentPrompt!.targetSide;
-
-      for (var i = 0; i < 4; i++) {
-        state.tapInstrument(wrong);
-      }
-      await tester.pump();
-      expect(audio.played.where(nudgeNames.contains), isEmpty);
-
-      for (var i = 0; i < 10; i++) {
-        state.tapInstrument(i.isEven ? target : wrong);
-      }
-      await tester.pump();
-      expect(audio.played.where(nudgeNames.contains), isEmpty);
-      state.dispose();
-    });
-
-    testWidgets('Decide: a wrong drop\'s retry line comes from the rotating '
-        'pool, owned by the asking character', (tester) async {
-      final audio = _RecordingAudio();
-      final state = stateWith(AgencyStage.decide, audio: audio);
-      state.startGame();
-      await tester.pump();
-      final wrong = 1 - state.currentPrompt!.targetSide;
-
-      state.dropInstrument(wrong);
-      await tester.pump();
-
-      final owner = state.targetCharacterIsPiper
-          ? NudgePool.piperLines
-          : NudgePool.clefLines;
-      expect(
-        audio.played.where(nudgeNames.contains).single,
-        isIn(owner.map((l) => l.name)),
-      );
-      state.dispose();
-    });
-
-    testWidgets('the arrow cue plays the shared line, and a game can replace '
-        'it through voiceOverrides', (tester) async {
-      final plain = _RecordingAudio();
-      final plainState = stateWith(AgencyStage.observe, audio: plain);
-      plainState.startGame();
-      await tester.pump();
-      plainState.tapInstrument(0);
-      plainState.tapInstrument(1);
-      await tester.pump();
-      expect(plain.played, contains('pressTheArrowWhenDone'));
-      plainState.dispose();
-
-      final overridden = _RecordingAudio();
-      final state = stateWith(
-        AgencyStage.observe,
-        audio: overridden,
-        overrides: {
-          SharedVoiceLine.pressTheArrowWhenDone: VoiceLine.clefSaysHigh,
-        },
-      );
-      state.startGame();
-      await tester.pump();
-      state.tapInstrument(0);
-      state.tapInstrument(1);
-      await tester.pump();
-      expect(overridden.played, contains('clefSaysHigh'));
-      expect(overridden.played, isNot(contains('pressTheArrowWhenDone')));
-      state.dispose();
-    });
-  });
-
   group('the speaker is the owner of the line playing now (Cooper, on device, '
       '2026-11-21: at A0, when Clef spoke first, Piper\'s mouth never moved '
       'for her own line)', () {
-    testWidgets('a line cut short by a newer one never clears the newer '
-        'speaker: two quick taps, Clef then Piper', (tester) async {
-      final audio = _OneClipAudio();
+    testWidgets('a tap\'s line names the note AFTER it sounds, by its owner, '
+        'and a newer tap takes over: Clef, then Piper', (tester) async {
+      final audio = TimelineAudio();
       final state = HighLowGameState(
         totalPrompts: 3,
         agencyStage: AgencyStage.observe,
@@ -1656,33 +1556,51 @@ void main() {
       );
       state.startGame();
       await tester.pump();
-      await tester.pump(const Duration(seconds: 12));
-      expect(state.introPlaying, isFalse);
+      for (var i = 0; i < 40 && state.status != GameStatus.awaitingInput; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      await tester.pump(const Duration(seconds: 3));
+      expect(state.speakingIsPiper, isNull);
 
       final high = state.currentPrompt!.higherSide;
-      state.tapInstrument(high); // Clef: "that one sounds high"
+      state.tapInstrument(high);
       await tester.pump(const Duration(milliseconds: 100));
-      expect(state.speakingIsPiper, isFalse);
-      state.tapInstrument(1 - high); // Piper, over the top of him
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(audio.cut, contains('clefSaysHigh'));
+      expect(state.speakingIsPiper, isNull, reason: 'the note first');
+      await tester.pump(const Duration(milliseconds: 1700));
+      expect(
+        state.speakingIsPiper,
+        isFalse,
+        reason: 'Clef: "That sounds high."',
+      );
+      state.tapInstrument(1 - high);
+      await tester.pump(const Duration(milliseconds: 1700));
       expect(
         state.speakingIsPiper,
         isTrue,
-        reason: 'Piper\'s line is still playing, so she is the speaker',
+        reason: 'Piper: "That sounds low."',
       );
-      await tester.pump(const Duration(seconds: 3));
-      expect(state.speakingIsPiper, isNull);
+      expect(audio.breaches, isEmpty);
       state.dispose();
+      audio.close();
+      await tester.pump(const Duration(seconds: 10));
     });
+  });
 
-    testWidgets('the intro never starts the next instrument over a line: '
-        'Clef\'s 2.6 s line outruns the 2.3 s ring, and is not cut', (
-      tester,
-    ) async {
-      var clefFirstLong = 0;
-      for (var seed = 1; seed <= 12; seed++) {
-        final audio = _OneClipAudio();
+  group('THE VOICE LINES, wired 2026-12-01: rule 4 (talk in the gaps), who '
+      'says what, and when', () {
+    Future<void> settle(WidgetTester tester, HighLowGameState state) async {
+      for (var i = 0; i < 80 && state.status != GameStatus.awaitingInput; i++) {
+        await tester.pump(const Duration(milliseconds: 250));
+      }
+    }
+
+    for (var seed = 1; seed <= 10; seed++) {
+      testWidgets('A0, seed $seed: the opening, then each note and THEN its '
+          'name, then the taps\' names and the sign-off — nothing over a '
+          'sound or another line, the xylophone\'s three strikes included', (
+        tester,
+      ) async {
+        final audio = TimelineAudio();
         final state = HighLowGameState(
           totalPrompts: 3,
           agencyStage: AgencyStage.observe,
@@ -1692,16 +1610,125 @@ void main() {
         );
         state.startGame();
         await tester.pump();
-        final prompt = state.currentPrompt!;
-        if (prompt.leftIsHigher && state.leftInstrument.introStrikes == 1) {
-          clefFirstLong++;
-        }
+        await settle(tester, state);
+        final p = state.currentPrompt!;
+        expect(audio.lines, [
+          'hlClefTapBoth',
+          p.leftIsHigher ? 'hlClefThatSoundsHigh' : 'hlPiperThatSoundsLow',
+          p.leftIsHigher
+              ? 'hlPiperAndThatSoundsLow'
+              : 'hlClefAndThatSoundsHigh',
+        ]);
+        audio.lines.clear();
+        state.tapInstrument(0);
+        await tester.pump(const Duration(seconds: 5));
+        state.tapInstrument(1);
         await tester.pump(const Duration(seconds: 12));
-        expect(audio.cut, isEmpty, reason: 'seed $seed');
-        expect(audio.lines.length, 2, reason: 'seed $seed');
+        expect(audio.lines, [
+          p.leftIsHigher ? 'hlClefThatSoundsHigh' : 'hlPiperThatSoundsLow',
+          p.leftIsHigher ? 'hlPiperThatSoundsLow' : 'hlClefThatSoundsHigh',
+          'hlPiperYouDidIt',
+        ], reason: 'the sign-off by the one who did not open');
+        expect(audio.breaches, isEmpty);
+        state.tapArrow();
+        await tester.pump(const Duration(seconds: 4));
+        await settle(tester, state);
+        expect(audio.lines.last, isNot('hlClefTapBoth'));
+        expect(audio.lines, contains('hlPiperTapBoth'), reason: 'alternates');
+        expect(audio.breaches, isEmpty);
         state.dispose();
+        audio.close();
+        await tester.pump(const Duration(seconds: 10));
+      });
+    }
+
+    testWidgets('A1: the asker\'s bubble line before the notes; a stall '
+        'brings "Pop a bubble…" once, in the asker\'s voice; two wrong pops '
+        'bring "Hmm"; nothing overlaps', (tester) async {
+      final audio = TimelineAudio();
+      final state = HighLowGameState(
+        totalPrompts: 6,
+        agencyStage: AgencyStage.explore,
+        roundOrder: RoundOrder.blocked,
+        audio: audio,
+      );
+      state.startGame();
+      await tester.pump();
+      await settle(tester, state);
+      expect(audio.lines, ['hlClefListenPopHigh'], reason: 'high block first');
+      await tester.pump(HighLowGameState.stallDelay);
+      expect(audio.lines.last, 'clefPopWhenDecided');
+      await tester.pump(const Duration(seconds: 20));
+      expect(
+        audio.lines.where((l) => l == 'clefPopWhenDecided'),
+        hasLength(1),
+        reason: 'once a round',
+      );
+      final wrong = 1 - state.currentPrompt!.targetSide;
+      state.popBubble(wrong);
+      await tester.pump();
+      expect(
+        audio.lines.last,
+        'clefPopWhenDecided',
+        reason: 'one is not a pattern',
+      );
+      state.popBubble(wrong);
+      await tester.pump();
+      expect(audio.lines.last, 'clefHmm');
+      expect(audio.breaches, isEmpty);
+      state.dispose();
+      audio.close();
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('A2: each character\'s first ask is the intro line, then the '
+        'after line; one wrong drop says nothing, two say "Hmm"; never "Give '
+        'me"', (tester) async {
+      final audio = TimelineAudio();
+      final state = HighLowGameState(
+        totalPrompts: 4,
+        agencyStage: AgencyStage.decide,
+        roundOrder: RoundOrder.blocked,
+        audio: audio,
+      );
+      state.startGame();
+      await tester.pump();
+      await settle(tester, state);
+      expect(audio.lines, ['hlClefSlideHighUp']);
+      final wrong = 1 - state.currentPrompt!.targetSide;
+      state.dropInstrument(wrong);
+      await settle(tester, state);
+      expect(audio.lines, [
+        'hlClefSlideHighUp',
+        'hlClefSlideHighUp',
+      ], reason: 'one wrong drop: no "Hmm", the cue again, then the notes');
+      state.dropInstrument(wrong);
+      await settle(tester, state);
+      expect(audio.lines.sublist(2), ['clefHmm', 'hlClefSlideHighUp']);
+      // Every later round: a character's first ask is her intro line,
+      // her later asks the after line — whatever order the poles come in.
+      final asked = <bool>{false};
+      state.dropInstrument(state.currentPrompt!.targetSide);
+      for (var round = 1; round < 4; round++) {
+        for (var i = 0; i < 40 && state.currentPromptIndex < round; i++) {
+          await tester.pump(const Duration(milliseconds: 250));
+        }
+        await settle(tester, state);
+        final piper = state.targetCharacterIsPiper;
+        final first = asked.add(piper);
+        expect(audio.lines.last, switch ((piper, first)) {
+          (false, true) => 'hlClefSlideHighUp',
+          (false, false) => 'hlClefPutHighOnTop',
+          (true, true) => 'hlPiperSlideLowDown',
+          (true, false) => 'hlPiperPutLowAtBottom',
+        }, reason: 'round $round');
+        if (round < 3) state.escape();
       }
-      expect(clefFirstLong, greaterThan(0), reason: 'the case must be met');
+      expect(asked, {true, false}, reason: 'both characters asked');
+      expect(audio.breaches, isEmpty);
+      state.dispose();
+      audio.close();
+      await tester.pump(const Duration(seconds: 10));
     });
   });
 }
@@ -1749,51 +1776,6 @@ class _RecordingAudio implements AudioController {
   Future<void> playVoiceLineAndAwait(SpokenLine line) async {
     played.add(line.assetName);
   }
-
-  @override
-  Future<void> playAssetForScale(String path, {double volume = 1.0}) async {}
-
-  @override
-  Future<void> playSfx(SfxType sfx) async {}
-
-  @override
-  void stopCurrentNote() {}
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => null;
-}
-
-/// One clip at a time, like the real controller: a new line stops the one
-/// playing (its await resolves at once). Lines last their real lengths.
-class _OneClipAudio implements AudioController {
-  static const _lengths = {'clefSaysHigh': 2610, 'clefSaysHighSecond': 3600};
-  final List<String> lines = [];
-  final List<String> cut = [];
-  Completer<void>? _playing;
-  String? _playingName;
-  Timer? _timer;
-
-  @override
-  Future<void> playVoiceLineAndAwait(SpokenLine line) {
-    if (_playing != null && !_playing!.isCompleted) {
-      cut.add(_playingName!);
-      _timer?.cancel();
-      _playing!.complete();
-    }
-    lines.add(line.assetName);
-    final done = _playing = Completer<void>();
-    _playingName = line.assetName;
-    _timer = Timer(
-      Duration(milliseconds: _lengths[line.assetName] ?? 1930),
-      () {
-        if (!done.isCompleted) done.complete();
-      },
-    );
-    return done.future;
-  }
-
-  @override
-  Future<void> playVoiceLine(SpokenLine line) async {}
 
   @override
   Future<void> playAssetForScale(String path, {double volume = 1.0}) async {}

@@ -6,7 +6,6 @@ import '../../../audio/shared_voice_line.dart';
 import '../../../audio/spoken_line.dart';
 import '../../../audio/strike_figure.dart';
 import '../../../audio/voice_line.dart';
-import '../../shared/nudges.dart';
 import '../../../models/agency_stage.dart';
 import '../../../models/concept_tier.dart';
 import '../../../models/game_status.dart';
@@ -276,10 +275,55 @@ class HighLowGameState extends ChangeNotifier {
   /// [showArrow]'s doc comment.
   bool _showArrow = false;
 
-  /// Whether the arrow's first-time voice cue has already played this
-  /// *session* (not reset per round, per "once per stone" — see
-  /// [SharedVoiceLine.pressTheArrowWhenDone]'s doc comment).
-  bool _arrowCueSpoken = false;
+  /// Whether this round's A0 sign-off ("You did it! … Tap the arrow when
+  /// you're ready.") has played. Once per round, after the narration of the
+  /// tap that earned the arrow — never over it (rule 4).
+  bool _signOffSpoken = false;
+
+  /// Bumped on every A0 tap, so a tap's narration (and the sign-off after
+  /// it) is dropped when a newer tap has taken over.
+  int _observeTapSerial = 0;
+
+  /// An A0 tap's narration waits for its note to finish (rule 4).
+  Timer? _tapNarrationTimer;
+
+  /// The spoken cue this round opens with, chosen once at the round's start
+  /// so a replay repeats it: A0's opening, A1's bubble line, A2's intro or
+  /// after line (see [_cueForRound]).
+  SpokenLine? _roundCueLine;
+
+  /// How many rounds each character has asked so far this SET — Piper at
+  /// `true`, Clef at `false`. A2's first [introAsksPerCharacter] asks by a
+  /// character use the intro line ("Slide the high one up to the top."), the
+  /// rest the after line ("Put the high one on top."), as the Doc's "Intro
+  /// rounds" / "After". Per character, so each pole is introduced properly
+  /// however the rounds are ordered.
+  final Map<bool, int> _asksThisSet = {};
+
+  /// Each character's intro-line rounds per set before the after line. ⚠️ A
+  /// starting value for Cooper ("Intro rounds" sets no number).
+  static const int introAsksPerCharacter = 1;
+
+  /// A1's stall nudge ("Pop a bubble when you've decided."): spoken once a
+  /// round, when the bubbles have been awake this long with nothing done —
+  /// any tap, pop or replay starts the wait again. ⚠️ A starting value for
+  /// Cooper's ear (the Doc sets no time). Longer than the adult's six-second
+  /// guidance caption, so the parent can help first.
+  static const Duration stallDelay = Duration(seconds: 8);
+  Timer? _stallTimer;
+  bool _stallSpoken = false;
+
+  /// Wrong drops in a row at A2 before "Hmm" — a pattern, never one error
+  /// (rule 2), as A1's two wrong pops.
+  static const int nudgeAfterWrongDrops = 2;
+  int _wrongDropStreak = 0;
+
+  /// How long a note sample sounds: every note file is trimmed or padded to
+  /// 1.645625 s. A0's narration starts once it has finished (rule 4).
+  static const Duration _noteSoundLength = Duration(milliseconds: 1650);
+
+  /// The pause after a narration line before the next note.
+  static const Duration _afterLineGap = Duration(milliseconds: 400);
 
   /// Which of Piper/Clef is currently speaking a voice line, tied to real
   /// playback duration via [_speak] (Trello card PIm7xE6n) — null when
@@ -325,10 +369,8 @@ class HighLowGameState extends ChangeNotifier {
     this.roundOrder = RoundOrder.blocked,
     this.observeFlight = true,
     this.voiceOverrides = const {},
-    NudgePool? nudges,
   }) : _totalPromptsOverride = totalPrompts,
        requestedTier = conceptTier,
-       _nudges = nudges ?? NudgePool(),
        _audio = audio ?? AudioController.instance,
        _generator = generator ?? PromptGenerator(),
        _sequencer = sequencer ?? RoundSequencer();
@@ -344,13 +386,6 @@ class HighLowGameState extends ChangeNotifier {
   /// shared line plays unless this map names a replacement for it. Empty by
   /// default — shared by default, overridden on purpose.
   final Map<SharedVoiceLine, SpokenLine> voiceOverrides;
-
-  /// The shared nudge pool. Its no-repeat memory is per game session, so it
-  /// lives here rather than as a global.
-  final NudgePool _nudges;
-
-  /// Explore's five-tap run (Trello card 151). Reset at each round.
-  final FiveTapCounter _exploreTaps = FiveTapCounter();
 
   SpokenLine _shared(SharedVoiceLine line) => voiceOverrides[line] ?? line;
 
@@ -609,6 +644,7 @@ class HighLowGameState extends ChangeNotifier {
     _currentPromptIndex = 0;
     _results.clear();
     _instrumentation.clear();
+    _asksThisSet.clear();
     _startRound();
   }
 
@@ -707,10 +743,13 @@ class HighLowGameState extends ChangeNotifier {
 
   void _startRound() {
     final token = ++_roundToken;
-    _exploreTaps.reset();
     _roundRecorded = false;
     _cancelPendingTimer();
     _cancelNudgeTimer();
+    _cancelVoiceTimers();
+    _signOffSpoken = false;
+    _stallSpoken = false;
+    _wrongDropStreak = 0;
     _cancelTapRingTimer();
     _cancelObserveFlightTimer();
     _stopConsidering();
@@ -735,15 +774,57 @@ class HighLowGameState extends ChangeNotifier {
     _nudgeVisible = false;
     _speakingIsPiper = null;
 
-    // Observe has none: it is narrated live as each note plays.
-    _activeCaption = _roundCue;
+    // Every stage opens with its cue BEFORE the notes (rule 4).
+    _roundCueLine = _cueForRound();
+    _activeCaption = _roundCueLine;
     _status = GameStatus.playing;
     notifyListeners();
-    if (_activeCaption != null) {
-      unawaited(_playCaptionThenIntro(token, _activeCaption!));
-    } else {
-      unawaited(_runIntro(token));
+    unawaited(_playCaptionThenIntro(token, _activeCaption!));
+  }
+
+  /// This round's opening cue, by stage (the Voice Lines Doc):
+  /// - A0: the opening, alternating by round — Clef on the first.
+  /// - A1: the asking character's bubble line, every round (the A1 "after"
+  ///   lines are struck through in the Doc).
+  /// - A2: the intro line for a character's first [introAsksPerCharacter]
+  ///   asks this set, then the after line.
+  SpokenLine _cueForRound() {
+    final higher = currentPrompt?.targetDirection == PitchDirection.higher;
+    switch (agencyStage) {
+      case AgencyStage.observe:
+        return _currentPromptIndex.isEven
+            ? VoiceLine.hlClefTapBoth
+            : VoiceLine.hlPiperTapBoth;
+      case AgencyStage.explore:
+        return higher
+            ? VoiceLine.hlClefListenPopHigh
+            : VoiceLine.hlPiperListenPopLow;
+      case AgencyStage.decide:
+        final asked = _asksThisSet[!higher] ?? 0;
+        _asksThisSet[!higher] = asked + 1;
+        final intro = asked < introAsksPerCharacter;
+        return higher
+            ? (intro
+                  ? VoiceLine.hlClefSlideHighUp
+                  : VoiceLine.hlClefPutHighOnTop)
+            : (intro
+                  ? VoiceLine.hlPiperSlideLowDown
+                  : VoiceLine.hlPiperPutLowAtBottom);
     }
+  }
+
+  /// A0's sign-off, by the character who did NOT open the round, so both
+  /// voices are heard each round (rule 12).
+  SpokenLine get _signOffLine => _currentPromptIndex.isEven
+      ? VoiceLine.hlPiperYouDidIt
+      : VoiceLine.hlClefYouDidIt;
+
+  void _cancelVoiceTimers() {
+    _tapNarrationTimer?.cancel();
+    _tapNarrationTimer = null;
+    _stallTimer?.cancel();
+    _stallTimer = null;
+    _observeTapSerial++;
   }
 
   /// Speak [caption] and only start the note pair once it's actually
@@ -769,18 +850,16 @@ class HighLowGameState extends ChangeNotifier {
     _bothNotesHeard = false;
     _cancelTapRingTimer();
     _playingIndex = 0;
-    // Observe narrates each note. The "Second" variants continue the
-    // sentence the first note's narration started (e.g. "Ooh! That one
-    // sounds high! ...and that one sounds low!") — see
-    // VoiceLine.piperSaysLowSecond/clefSaysHighSecond's doc comments.
-    // Whichever character didn't narrate the first note narrates the second.
+    // Observe narrates each note, AFTER it (rule 4): "That sounds high."
+    // then "And that sounds low." — the second continues the first, in the
+    // other character's voice, and each pole only in its owner's.
     final observe = agencyStage == AgencyStage.observe;
     final firstLine = prompt.leftIsHigher
-        ? VoiceLine.clefSaysHigh
-        : VoiceLine.piperSaysLow;
+        ? VoiceLine.hlClefThatSoundsHigh
+        : VoiceLine.hlPiperThatSoundsLow;
     final secondLine = prompt.leftIsHigher
-        ? VoiceLine.piperSaysLowSecond
-        : VoiceLine.clefSaysHighSecond;
+        ? VoiceLine.hlPiperAndThatSoundsLow
+        : VoiceLine.hlClefAndThatSoundsHigh;
 
     // Long enough for the first sample to decay before the splice into the
     // second note — see the original High/Low implementation notes
@@ -820,11 +899,11 @@ class HighLowGameState extends ChangeNotifier {
   /// ([HighLowInstrument.introStrikes]), never named. A child's own tap
   /// still plays once ([_soundTap]).
   ///
-  /// [line] is Observe's narration. With one strike it starts with the note,
-  /// as it always has. With three it waits a beat past the last strike and
-  /// the wait lasts until the line has finished: TALK IN THE GAPS, NEVER
-  /// OVER THE SOUND (voice rule 4), so it never lands across the strikes
-  /// nor runs into the next instrument.
+  /// [line] is Observe's narration: TALK IN THE GAPS, NEVER OVER THE SOUND
+  /// (voice rule 4). It starts once the note has finished — the sample's
+  /// length after the strike, or after the LAST of three — and the
+  /// next instrument waits until the line has finished, so it never lands
+  /// across the strikes nor runs into the next note.
   Future<bool> _presentSide(
     int token,
     HighLowInstrument instrument,
@@ -832,11 +911,6 @@ class HighLowGameState extends ChangeNotifier {
     SpokenLine? line,
   ) async {
     final strikes = instrument.introStrikes;
-    Future<void>? speaking;
-    if (line != null && strikes == 1) {
-      _activeCaption = line;
-      speaking = _speak(token, line);
-    }
     notifyListeners();
     final path = instrument.assetPathForMidi(midi);
     for (var i = 0; i < strikes; i++) {
@@ -847,18 +921,17 @@ class HighLowGameState extends ChangeNotifier {
       await _audio.playAssetForScale(path);
       if (token != _roundToken) return false;
     }
-    if (line != null && strikes > 1) {
-      await _delay(StrikeFigure.spacing);
+    if (line != null) {
+      // After the LAST strike has rung out too: three strikes stretch the
+      // sound, and the line waits for all of it.
+      await _delay(_noteSoundLength);
       if (token != _roundToken) return false;
       _activeCaption = line;
-      await Future.wait([_speak(token, line), _delay(_noteRingDuration)]);
+      await _speak(token, line);
+      if (token != _roundToken) return false;
+      await _delay(_afterLineGap);
     } else {
-      // The ring, and the line too if it is longer: the next instrument
-      // never sounds over this line, nor cuts it off (voice rule 4).
-      await Future.wait([
-        _delay(_noteRingDuration),
-        if (speaking != null) speaking,
-      ]);
+      await _delay(_noteRingDuration);
     }
     return token == _roundToken;
   }
@@ -884,9 +957,36 @@ class HighLowGameState extends ChangeNotifier {
         _nudgeVisible = true;
         notifyListeners();
       });
+      _armStall();
     }
 
     notifyListeners();
+  }
+
+  /// (Re)starts A1's stall wait — see [stallDelay]. Once spoken, never again
+  /// this round.
+  void _armStall() {
+    _stallTimer?.cancel();
+    _stallTimer = null;
+    if (agencyStage != AgencyStage.explore || _stallSpoken) return;
+    final token = _roundToken;
+    _stallTimer = Timer(stallDelay, () {
+      _stallTimer = null;
+      if (token != _roundToken || !bubblesActive) return;
+      // Never over a sound or a line (rule 4): a tap rings for
+      // [_noteRingDuration], far inside the wait, and a nudge in progress
+      // means the child was just answered.
+      if (_playingIndex != null || _considering || _speakingLine != null) {
+        return;
+      }
+      _stallSpoken = true;
+      unawaited(
+        _speak(
+          token,
+          _shared(SharedVoiceLine.stall(piper: targetCharacterIsPiper)),
+        ),
+      );
+    });
   }
 
   /// A tap on an instrument always plays that instrument's note — pure
@@ -922,7 +1022,13 @@ class HighLowGameState extends ChangeNotifier {
       return;
     }
 
-    if (_introPlaying && agencyStage != AgencyStage.observe) {
+    // A child's tap is never swallowed, and it silences whatever was being
+    // said: nothing plays over a line (rule 4).
+    _audio.stopCurrentClip();
+
+    // At A1/A2 a tap during the cue or the notes cuts them short.
+    if ((_introPlaying || _status == GameStatus.playing) &&
+        agencyStage != AgencyStage.observe) {
       _waitedForPlaythrough = false;
       _audio.stopCurrentNote();
       _cancelPendingTimer(); // the note-gap wait, if that's where this landed
@@ -944,11 +1050,6 @@ class HighLowGameState extends ChangeNotifier {
     // must never speak and sparkle at the same instant, and Participate's
     // sparkle (below) needs the same ordering.
     if (agencyStage == AgencyStage.observe) {
-      _activeCaption = side == prompt.higherSide
-          ? VoiceLine.clefSaysHigh
-          : VoiceLine.piperSaysLow;
-      unawaited(_speak(_roundToken, _activeCaption!));
-
       // Observe's completion criterion is coverage, not correctness — it
       // has no question to answer, so any tap on a side satisfies it
       // (Trello card RqdPFKLf). Once both sides have been tapped at
@@ -956,24 +1057,17 @@ class HighLowGameState extends ChangeNotifier {
       // never re-hidden by a later tap.
       _tappedSidesObserve.add(side);
       if (!isObserveFlying) _observeTapSequence.add(side);
-      if (!_showArrow && _tappedSidesObserve.length >= 2) {
-        _showArrow = true;
-        if (!_arrowCueSpoken) {
-          _arrowCueSpoken = true;
-          unawaited(
-            _audio.playVoiceLine(
-              _shared(SharedVoiceLine.pressTheArrowWhenDone),
-            ),
-          );
-        }
-      }
+      if (!_showArrow && _tappedSidesObserve.length >= 2) _showArrow = true;
     }
+    if (agencyStage == AgencyStage.explore) _armStall();
     // Explore (card 231): a tap ONLY plays the instrument — it is listening.
     // The answer is popping a bubble ([popBubble]); the old repeated-tap
     // resolution (five correct taps, the per-tap sparkle, the five-tap
     // nudge) is retired with it.
 
     _soundTap(side, prompt);
+    // Named only after its note has sounded (rule 4) — so the note first.
+    if (agencyStage == AgencyStage.observe) _narrateObserveTap(side, prompt);
   }
 
   /// Wrong pops in a row before the existing gentle nudge (Cooper,
@@ -1039,11 +1133,14 @@ class HighLowGameState extends ChangeNotifier {
     final prompt = currentPrompt;
     if (prompt == null) return;
     final correct = side == prompt.targetSide;
+    // A pop is the child's: it silences whatever was being said (rule 4).
+    _audio.stopCurrentClip();
     _firstResponseSide ??= side;
     _firstResponseCorrect ??= correct;
     _firstResponseHeardBothNotes ??= _bothNotesHeard;
     if (correct) {
       _stopConsidering();
+      _stallTimer?.cancel();
       _burstSide = side;
       _wrongPopStreak = 0;
       notifyListeners();
@@ -1069,11 +1166,14 @@ class HighLowGameState extends ChangeNotifier {
     _wiggles[side]++;
     _wrongPopStreak++;
     if (_wrongPopStreak == nudgeAfterWrongPops) {
-      final nudge = _nudges.next(
-        targetCharacterIsPiper ? NudgeSpeaker.piper : NudgeSpeaker.clef,
+      unawaited(
+        _considerWhileNudging(
+          _roundToken,
+          _shared(SharedVoiceLine.hmm(piper: targetCharacterIsPiper)),
+        ),
       );
-      unawaited(_considerWhileNudging(_roundToken, _shared(nudge)));
     }
+    _armStall();
     notifyListeners();
   }
 
@@ -1082,6 +1182,32 @@ class HighLowGameState extends ChangeNotifier {
   /// [tapInstrument].
   bool get advanceUnderway =>
       _dragFeedback == DragFeedback.correct || isObserveFlying;
+
+  /// A0: the tapped note is named AFTER it has sounded (rule 4) — then, once
+  /// the arrow is earned, the sign-off, once a round. Not while the round's
+  /// own opening or narrated pair is playing (that narrates itself), and a
+  /// newer tap drops this one's lines.
+  void _narrateObserveTap(int side, HighLowPrompt prompt) {
+    final serial = ++_observeTapSerial;
+    _tapNarrationTimer?.cancel();
+    _tapNarrationTimer = null;
+    if (_status == GameStatus.playing) return;
+    final token = _roundToken;
+    final line = side == prompt.higherSide
+        ? VoiceLine.hlClefThatSoundsHigh
+        : VoiceLine.hlPiperThatSoundsLow;
+    _tapNarrationTimer = Timer(_noteSoundLength, () async {
+      _tapNarrationTimer = null;
+      if (token != _roundToken || serial != _observeTapSerial) return;
+      if (isObserveFlying) return;
+      _activeCaption = line;
+      await _speak(token, line);
+      if (token != _roundToken || serial != _observeTapSerial) return;
+      if (!_showArrow || _signOffSpoken || isObserveFlying) return;
+      _signOffSpoken = true;
+      await _speak(token, _signOffLine);
+    });
+  }
 
   /// What a tap sounds like, and nothing else: the instrument plays its note
   /// and rings. Never touches scoring or advancement.
@@ -1146,19 +1272,18 @@ class HighLowGameState extends ChangeNotifier {
       _cancelNudgeTimer();
       _nudgeVisible = false;
       _dragFeedback = DragFeedback.retry;
-      // A wrong drop still gets the gentle retry, but the line comes from the
-      // shared rotating pool, so repeated misses do not hear the same line
-      // each time (Trello card 151). The five-tap rule for drops is not yet
-      // wired here — see the open question on Trello card 151.
-      _activeCaption = _shared(
-        _nudges.next(
-          targetCharacterIsPiper ? NudgeSpeaker.piper : NudgeSpeaker.clef,
-        ),
-      );
+      // A single wrong drop says nothing: the instrument slides back, the
+      // apparatus tells the truth (rules 1 and 2). Two in a row — a pattern
+      // — bring "Hmm" from the asking character.
+      _wrongDropStreak++;
+      final SpokenLine? nudge = _wrongDropStreak >= nudgeAfterWrongDrops
+          ? _shared(SharedVoiceLine.hmm(piper: targetCharacterIsPiper))
+          : null;
+      if (nudge != null) _wrongDropStreak = 0;
       _status = GameStatus.showingFeedback;
       notifyListeners();
 
-      unawaited(_playRetryThenIntro(token, prompt, _activeCaption!));
+      unawaited(_playRetryThenIntro(token, prompt, nudge));
     }
   }
 
@@ -1176,6 +1301,7 @@ class HighLowGameState extends ChangeNotifier {
     // advance already scheduled (the spam-tap hang).
     if (_dragFeedback == DragFeedback.correct) return;
     _cancelNudgeTimer();
+    _cancelVoiceTimers();
     _nudgeVisible = false;
     final token = ++_roundToken;
     _lastDropSide = side;
@@ -1185,7 +1311,12 @@ class HighLowGameState extends ChangeNotifier {
     _recordRoundResult();
     notifyListeners();
 
-    _schedule(const Duration(milliseconds: 1200), () {
+    // Explore's popped instrument sounds as it lands; the next round's cue
+    // waits for that note to finish (rule 4), as Loud or Quiet's does.
+    final dwell = agencyStage == AgencyStage.explore
+        ? bubbleFlight + _noteSoundLength
+        : const Duration(milliseconds: 1200);
+    _schedule(dwell, () {
       if (token != _roundToken) return;
       _advanceOrComplete();
     });
@@ -1212,17 +1343,15 @@ class HighLowGameState extends ChangeNotifier {
   Future<void> _playRetryThenIntro(
     int token,
     HighLowPrompt prompt,
-    SpokenLine retryLine,
+    SpokenLine? retryLine,
   ) async {
     await Future.wait([
-      _speak(token, retryLine),
+      if (retryLine != null) _speak(token, retryLine),
       _delay(_retryFeedbackMinimum),
     ]);
     if (token != _roundToken) return;
     _dragFeedback = DragFeedback.none;
-    _activeCaption = prompt.targetDirection == PitchDirection.higher
-        ? VoiceLine.giveMeHigh
-        : VoiceLine.giveMeLow;
+    _activeCaption = _roundCueLine;
     _status = GameStatus.playing;
     notifyListeners();
     await _playCaptionThenIntro(token, _activeCaption!);
@@ -1297,19 +1426,6 @@ class HighLowGameState extends ChangeNotifier {
     );
   }
 
-  /// The round's own spoken cue — Explore's "listen for the ..." or
-  /// Decide's "give me the ..." — in the asking character's voice. Observe
-  /// has none: its notes narrate themselves as they play (see [_runIntro]).
-  SpokenLine? get _roundCue {
-    final higher = currentPrompt?.targetDirection == PitchDirection.higher;
-    return switch (agencyStage) {
-      AgencyStage.observe => null,
-      AgencyStage.explore =>
-        higher ? VoiceLine.listenForHigh : VoiceLine.listenForLow,
-      AgencyStage.decide => higher ? VoiceLine.giveMeHigh : VoiceLine.giveMeLow,
-    };
-  }
-
   /// The child tapped a character: replay the round (Trello card 195, which
   /// retired the Listen Again button — tap anything and it makes its own
   /// sound). **The character speaks first, then the notes**: on a replay
@@ -1319,10 +1435,10 @@ class HighLowGameState extends ChangeNotifier {
   /// Only the asking character says the cue. The other one doesn't repeat
   /// it — a low-pole instruction in Clef's high voice would blur the pitch
   /// gap between the two voices, which is itself a picture of the concept
-  /// (CHARACTER_VOICES.md). Theirs is a non-verbal giggle, a shared line
-  /// not yet recorded, so silent for now (see docs/product/VOICE_LINES.md).
-  /// In Observe both characters narrate the notes, so either one replays
-  /// the narrated pair.
+  /// (CHARACTER_VOICES.md) — so a tap on her goes straight to the notes
+  /// (the giggle it once played is retired, and was never recorded, so no
+  /// pause is lost). In Observe each opening suits either character, so the
+  /// tapped one says her own, then the narrated pair.
   ///
   /// Always available except while a correct answer celebrates or the game
   /// is over.
@@ -1333,15 +1449,15 @@ class HighLowGameState extends ChangeNotifier {
     }
     _listenAgainCount++;
     final token = ++_roundToken;
+    _cancelVoiceTimers();
+    _audio.stopCurrentNote();
     _status = GameStatus.playing;
     notifyListeners();
-    final cue = _roundCue;
-    if (cue != null) {
-      final line = cue.isPiper == piper
-          ? cue
-          : _shared(
-              piper ? SharedVoiceLine.gigglePiper : SharedVoiceLine.giggleClef,
-            );
+    final SpokenLine? line = agencyStage == AgencyStage.observe
+        ? (piper ? VoiceLine.hlPiperTapBoth : VoiceLine.hlClefTapBoth)
+        : (_roundCueLine?.isPiper == piper ? _roundCueLine : null);
+    if (line != null) {
+      _activeCaption = line;
       await _speak(token, line);
       if (token != _roundToken) return;
     }
@@ -1359,8 +1475,10 @@ class HighLowGameState extends ChangeNotifier {
   void escape() {
     if (_status == GameStatus.completed) return;
     _audio.stopCurrentNote();
+    _audio.stopCurrentClip();
     _cancelPendingTimer();
     _cancelNudgeTimer();
+    _cancelVoiceTimers();
     _cancelTapRingTimer();
     _cancelObserveFlightTimer();
 
@@ -1382,6 +1500,10 @@ class HighLowGameState extends ChangeNotifier {
     if (!showArrow || isObserveFlying) return;
     final prompt = currentPrompt;
     if (prompt == null) return;
+    // The landing notes are the sound now: the sign-off, if still speaking,
+    // stops.
+    _audio.stopCurrentClip();
+    _cancelVoiceTimers();
     _audio.playSfx(SfxType.correct);
     if (observeFlight) {
       _startObserveFlight(prompt);
@@ -1401,7 +1523,10 @@ class HighLowGameState extends ChangeNotifier {
   /// the last thing the child watches is the highest one rising to the top —
   /// would be lost. The same dwell a correct drop gets. A guess, like
   /// [observeFlightStepDuration].
-  static const observeFlightHold = Duration(milliseconds: 1200);
+  ///
+  /// At least a note's length (1.65 s, was 1.2 s): the last landing note must
+  /// finish before the next round opens with a line (voice rule 4).
+  static const observeFlightHold = Duration(milliseconds: 1650);
 
   void _startObserveFlight(HighLowPrompt prompt) {
     // Lowest pitch first. The sides' own midis come from the prompt; equal
@@ -1476,6 +1601,7 @@ class HighLowGameState extends ChangeNotifier {
     _roundToken++;
     _cancelPendingTimer();
     _cancelNudgeTimer();
+    _cancelVoiceTimers();
     _cancelTapRingTimer();
     _cancelObserveFlightTimer();
     _status = GameStatus.completed;
@@ -1500,10 +1626,10 @@ class HighLowGameState extends ChangeNotifier {
     _wrongTapCount = 0;
     _tappedSidesObserve.clear();
     _observeTapSequence.clear();
-    _exploreTaps.reset();
     _roundRecorded = false;
     _showArrow = false;
-    _arrowCueSpoken = false;
+    _signOffSpoken = false;
+    _asksThisSet.clear();
     _nudgeVisible = false;
     _speakingIsPiper = null;
     _stopConsidering();
@@ -1515,8 +1641,11 @@ class HighLowGameState extends ChangeNotifier {
   @override
   void dispose() {
     _roundToken++;
+    // A line must not follow the child out of the game.
+    _audio.stopCurrentClip();
     _cancelPendingTimer();
     _cancelNudgeTimer();
+    _cancelVoiceTimers();
     _cancelTapRingTimer();
     _cancelObserveFlightTimer();
     _stopConsidering();

@@ -5,13 +5,14 @@ import 'package:flutter/foundation.dart';
 import '../../../audio/audio_controller.dart';
 import '../../../audio/shared_voice_line.dart';
 import '../../../audio/sfx_type.dart';
+import '../../../audio/spoken_line.dart';
 import '../../../audio/strike_figure.dart';
+import '../../../audio/voice_line.dart';
 import '../../../models/agency_stage.dart';
 import '../../../models/game_status.dart';
 import '../../../models/round_order.dart';
 import '../../../models/round_set_length.dart';
 import '../../high_low/models/round_instrumentation.dart';
-import '../../shared/nudges.dart';
 import '../models/dynamic_ladder.dart';
 import '../models/loud_quiet_round.dart';
 
@@ -51,8 +52,8 @@ class NeedleSwing {
 /// **Built directly, not on a shared template** (card 162: extract one from
 /// two real examples). Parallels to `HighLowGameState`, to compare when that
 /// happens: the round token, the status machine, the earned arrow, Explore's
-/// five-correct-taps rule and six-second guidance, the five-tap nudge rule
-/// with the shared pool, the thinking pose while a nudge plays, the skip
+/// six-second guidance and stall nudge, "Hmm" on a pattern, the per-stage
+/// cues (intro then after), the thinking pose while a nudge plays, the skip
 /// logged as its own event, Explore's bubbles and Observe's flight (card
 /// 231), and [RoundInstrumentation] (borrowed as-is).
 ///
@@ -63,9 +64,9 @@ class NeedleSwing {
 /// locked ([dialLocked]) until the correct drop opens it and the needle
 /// sweeps while that instrument plays.
 ///
-/// **No voice lines are recorded yet** (card 182), so the characters say
-/// nothing, rather than playing placeholder speech; only the shared nudges,
-/// which exist, are heard.
+/// **The characters speak the Voice Lines Doc** (wired 2026-12-01): each
+/// round's cue before its sounds, A0's narration after each sound, and
+/// nothing over a sound or over another line (rule 4) — see [_cueForRound].
 class LoudQuietGameState extends ChangeNotifier {
   LoudQuietGameState({
     AudioController? audio,
@@ -76,15 +77,12 @@ class LoudQuietGameState extends ChangeNotifier {
     this.ladder = DynamicLadder.standard,
     this.step = 0,
     this.roundOrder = RoundOrder.blocked,
-    NudgePool? nudges,
   }) : _audio = audio ?? AudioController.instance,
        _random = random ?? math.Random(),
-       _nudges = nudges ?? NudgePool(),
        _totalPromptsOverride = totalPrompts;
 
   final AudioController _audio;
   final math.Random _random;
-  final NudgePool _nudges;
 
   /// The shared per-agency round count (Trello card 196) — never a literal
   /// in this game. The screen passes the live setting. Settable before
@@ -158,6 +156,37 @@ class LoudQuietGameState extends ChangeNotifier {
   /// next round — longer if the loud one is still sounding, so its needle
   /// gesture is never cut off.
   static const observeFlightHold = Duration(milliseconds: 1200);
+
+  /// Each character's intro-line rounds per set at A1 and A2 before the
+  /// after line, as High vs Low's. ⚠️ A starting value for Cooper.
+  static const int introAsksPerCharacter = 1;
+
+  /// A1's stall nudge, as High vs Low's: once a round, after this long with
+  /// the bubbles awake and nothing done. ⚠️ A starting value.
+  static const stallDelay = Duration(seconds: 8);
+
+  /// Wrong drops in a row at A2 before "Hmm" — a pattern, never one error.
+  static const nudgeAfterWrongDrops = 2;
+
+  /// The pause after a narration line before the next sound.
+  static const afterLineGap = Duration(milliseconds: 400);
+
+  SpokenLine? _roundCueLine;
+  final Map<bool, int> _asksThisSet = {};
+  SpokenLine? _speakingLine;
+  Timer? _stallTimer;
+  bool _stallSpoken = false;
+  int _wrongDropStreak = 0;
+  bool _signOffSpoken = false;
+  int _observeTapSerial = 0;
+  Timer? _tapNarrationTimer;
+
+  /// A0: how many times each side has been tapped this round — the first
+  /// tap is named, the second gets the occasional reactive line.
+  final Map<int, int> _observeTaps = {};
+
+  /// The line being spoken, or null.
+  SpokenLine? get speakingLine => _speakingLine;
 
   final List<LoudQuietRound> _rounds = [];
   int _index = 0;
@@ -346,6 +375,7 @@ class LoudQuietGameState extends ChangeNotifier {
     _index = 0;
     _correct = 0;
     _records.clear();
+    _asksThisSet.clear();
     _startRound();
   }
 
@@ -372,7 +402,122 @@ class LoudQuietGameState extends ChangeNotifier {
     _waitedForPlaythrough = true;
     _firstResponseSide = null;
     _roundRecorded = false;
-    unawaited(_playRound(token));
+    _stallSpoken = false;
+    _wrongDropStreak = 0;
+    _signOffSpoken = false;
+    _observeTaps.clear();
+    _roundCueLine = _cueForRound();
+    unawaited(_speakThenPlay(token, _roundCueLine));
+  }
+
+  /// This round's cue, by stage (the Voice Lines Doc):
+  /// - A0: the opening, alternating by round — Clef first.
+  /// - A1: the bubble line for a character's first [introAsksPerCharacter]
+  ///   asks this set, then "Pop the bubble on the loud one."
+  /// - A2: the lock line ("The dial's locked…") likewise, then "Slide the
+  ///   loud one over to the far end." Far and near are ALONG THE DIAL.
+  SpokenLine _cueForRound() {
+    final loud = asksLoud;
+    if (agencyStage == AgencyStage.observe) {
+      return _index.isEven ? VoiceLine.lqClefTapBoth : VoiceLine.lqPiperTapBoth;
+    }
+    final asked = _asksThisSet[!loud] ?? 0;
+    _asksThisSet[!loud] = asked + 1;
+    final intro = asked < introAsksPerCharacter;
+    if (agencyStage == AgencyStage.explore) {
+      return loud
+          ? (intro ? VoiceLine.lqClefListenPopLoud : VoiceLine.lqClefPopLoud)
+          : (intro
+                ? VoiceLine.lqPiperListenPopQuiet
+                : VoiceLine.lqPiperPopQuiet);
+    }
+    return loud
+        ? (intro ? VoiceLine.lqClefDialLocked : VoiceLine.lqClefSlideLoudFar)
+        : (intro
+              ? VoiceLine.lqPiperDialLocked
+              : VoiceLine.lqPiperSlideQuietNear);
+  }
+
+  /// A0's sign-off, by the character who did not open the round.
+  SpokenLine get _signOffLine =>
+      _index.isEven ? VoiceLine.lqPiperYouDidIt : VoiceLine.lqClefYouDidIt;
+
+  /// Plays [line] to its end, remembering it while it plays.
+  Future<void> _speak(SpokenLine line) async {
+    _speakingLine = line;
+    await _audio.playVoiceLineAndAwait(line);
+    if (_speakingLine == line) _speakingLine = null;
+  }
+
+  /// [line] first, THEN the round's sounds (rule 4).
+  Future<void> _speakThenPlay(int token, SpokenLine? line) async {
+    if (line != null) {
+      _status = GameStatus.playing;
+      notifyListeners();
+      await _speak(line);
+      if (token != _token) return;
+    }
+    await _playRound(token);
+  }
+
+  void _cancelVoiceTimers() {
+    _stallTimer?.cancel();
+    _stallTimer = null;
+    _tapNarrationTimer?.cancel();
+    _tapNarrationTimer = null;
+    _observeTapSerial++;
+  }
+
+  /// (Re)starts A1's stall wait — see [stallDelay].
+  void _armStall() {
+    _stallTimer?.cancel();
+    _stallTimer = null;
+    if (agencyStage != AgencyStage.explore || _stallSpoken) return;
+    final token = _token;
+    _stallTimer = Timer(stallDelay, () {
+      _stallTimer = null;
+      if (token != _token || !bubblesActive) return;
+      if (_playingIndex != null || _considering || _speakingLine != null) {
+        return;
+      }
+      _stallSpoken = true;
+      unawaited(_speak(SharedVoiceLine.stall(piper: !asksLoud)));
+    });
+  }
+
+  /// A0: a tapped sound is named after it has played (rule 4) — the second
+  /// tap on a side gets the reactive line instead ("Look at it jump!" /
+  /// "See? It barely moved."), later taps nothing — then, once the arrow is
+  /// earned, the sign-off, once a round. Not while the round's own opening
+  /// or narrated sounds are playing; a newer tap drops this one's lines.
+  void _narrateObserveTap(int side) {
+    final round = currentRound;
+    if (round == null) return;
+    final serial = ++_observeTapSerial;
+    _tapNarrationTimer?.cancel();
+    _tapNarrationTimer = null;
+    final taps = _observeTaps[side] = (_observeTaps[side] ?? 0) + 1;
+    if (_status == GameStatus.playing) return;
+    final loud = side == round.loudSide;
+    final SpokenLine? line = switch (taps) {
+      1 => loud ? VoiceLine.lqClefThatsLoud : VoiceLine.lqPiperThatsQuiet,
+      2 => loud ? VoiceLine.lqClefLookItJump : VoiceLine.lqPiperBarelyMoved,
+      _ => null,
+    };
+    final token = _token;
+    _tapNarrationTimer = Timer(fallbackNoteLength, () async {
+      _tapNarrationTimer = null;
+      if (token != _token || serial != _observeTapSerial || isObserveFlying) {
+        return;
+      }
+      if (line != null) {
+        await _speak(line);
+        if (token != _token || serial != _observeTapSerial) return;
+      }
+      if (!_showArrow || _signOffSpoken || isObserveFlying) return;
+      _signOffSpoken = true;
+      await _speak(_signOffLine);
+    });
   }
 
   /// The round's sounds (two or three), in order — at its start and on a replay. The
@@ -396,7 +541,22 @@ class LoudQuietGameState extends ChangeNotifier {
         }
         unawaited(_playSide(side));
       }
-      await _wait(noteGap);
+      if (agencyStage == AgencyStage.observe) {
+        // A0 names each sound AFTER it (rule 4): the sample's length after
+        // the strike, or after the LAST of three; the next sound waits for
+        // the line.
+        await _wait(fallbackNoteLength);
+        if (token != _token) return;
+        await _speak(
+          side == round.loudSide
+              ? VoiceLine.lqClefThatsLoud
+              : VoiceLine.lqPiperThatsQuiet,
+        );
+        if (token != _token) return;
+        await _wait(afterLineGap);
+      } else {
+        await _wait(noteGap);
+      }
       if (token != _token) return;
       _heardSides.add(side);
     }
@@ -414,6 +574,7 @@ class LoudQuietGameState extends ChangeNotifier {
         _guidanceVisible = true;
         notifyListeners();
       });
+      _armStall();
     }
     notifyListeners();
   }
@@ -488,6 +649,11 @@ class LoudQuietGameState extends ChangeNotifier {
       unawaited(_playSide(side));
       return;
     }
+    // A child's tap is never swallowed, and it silences whatever was being
+    // said: nothing plays over a line (rule 4).
+    _audio.stopCurrentClip();
+    // A tap during the cue or the sounds cuts them short, at every level, as
+    // it always has here: the child has taken over.
     if (_status == GameStatus.playing) {
       _waitedForPlaythrough = false;
       _timer?.cancel();
@@ -506,10 +672,12 @@ class LoudQuietGameState extends ChangeNotifier {
         _heard.add(side);
         _tapSequence.add(side);
         if (_heard.length >= 2) _showArrow = true;
+        _narrateObserveTap(side);
       // Explore (card 231): a tap ONLY plays the instrument. The old
       // five-correct-taps resolution, its sparkle, confetti and five-tap
       // nudge are retired with it, as on High vs Low.
       case AgencyStage.explore:
+        _armStall();
       case AgencyStage.decide:
         break;
     }
@@ -529,9 +697,12 @@ class LoudQuietGameState extends ChangeNotifier {
   void popBubble(int side) {
     final round = currentRound;
     if (round == null || !bubblesActive) return;
+    // A pop is the child's: it silences whatever was being said (rule 4).
+    _audio.stopCurrentClip();
     _firstResponseSide ??= side;
     if (side == round.targetSide) {
       _stopConsidering();
+      _stallTimer?.cancel();
       _burstSide = side;
       _wrongPopStreak = 0;
       final token = _token;
@@ -547,6 +718,7 @@ class LoudQuietGameState extends ChangeNotifier {
     _wiggles[side]++;
     _wrongPopStreak++;
     if (_wrongPopStreak == nudgeAfterWrongPops) _nudge(_token);
+    _armStall();
     notifyListeners();
   }
 
@@ -570,6 +742,8 @@ class LoudQuietGameState extends ChangeNotifier {
   void dropInstrument(int side) {
     final round = currentRound;
     if (round == null || !canDrop) return;
+    // A drop is the child's: it silences whatever was being said (rule 4).
+    _audio.stopCurrentClip();
     _firstResponseSide ??= side;
     _lastDropSide = side;
     if (side == round.targetSide) {
@@ -579,7 +753,13 @@ class LoudQuietGameState extends ChangeNotifier {
     _wrongTaps++;
     _drop = LoudQuietDrop.retry;
     final token = _token;
-    _nudge(token);
+    // A single wrong drop says nothing: it slides back and the lock stays
+    // shut (rules 1 and 2). Two in a row — a pattern — bring "Hmm".
+    _wrongDropStreak++;
+    if (_wrongDropStreak >= nudgeAfterWrongDrops) {
+      _wrongDropStreak = 0;
+      _nudge(token);
+    }
     // Its own timer, unguarded by the round token: a replay restarts the
     // sounds (bumping the token, reusing [_timer]) and must not strand the
     // "not that one" on screen. A new round cancels it in [_cancelTimers].
@@ -593,21 +773,17 @@ class LoudQuietGameState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// One gentle nudge from the shared pool, in the asking character's voice,
-  /// with them in the thinking pose for the line or [retryMinimum].
+  /// "Hmm", in the asking character's voice, with them in the thinking pose
+  /// for the line or [retryMinimum]. Only ever on a pattern (two in a row).
   void _nudge(int token) {
-    final line = _nudges.next(
-      asksLoud ? NudgeSpeaker.clef : NudgeSpeaker.piper,
-    );
+    final line = SharedVoiceLine.hmm(piper: !asksLoud);
     _stopConsidering();
     _considering = true;
     final minimum = Completer<void>();
     _consideringTimer = Timer(retryMinimum, minimum.complete);
     notifyListeners();
     unawaited(
-      Future.wait([_audio.playVoiceLineAndAwait(line), minimum.future]).then((
-        _,
-      ) {
+      Future.wait([_speak(line), minimum.future]).then((_) {
         if (token != _token || !_considering) return;
         _considering = false;
         notifyListeners();
@@ -633,6 +809,8 @@ class LoudQuietGameState extends ChangeNotifier {
     _guidanceTimer?.cancel();
     _guidanceVisible = false;
     _stopConsidering();
+    _cancelVoiceTimers();
+    _audio.stopCurrentClip();
     _lastDropSide = side;
     _drop = LoudQuietDrop.correct;
     _status = GameStatus.showingFeedback;
@@ -679,6 +857,9 @@ class LoudQuietGameState extends ChangeNotifier {
   void tapArrow() {
     final round = currentRound;
     if (!showArrow || round == null) return;
+    // The landing sounds are the thing to hear: the sign-off stops.
+    _audio.stopCurrentClip();
+    _cancelVoiceTimers();
     _audio.playSfx(SfxType.correct);
     _flightPlan = [
       for (var side = 0; side < round.sideCount; side++)
@@ -724,10 +905,11 @@ class LoudQuietGameState extends ChangeNotifier {
   }
 
   /// Tapping a character replays the round (card 195), as on High vs Low:
-  /// the character first, then the two sounds. The other character gives
-  /// the shared giggle, never the asking one's cue; the asking one's cue
-  /// waits on this game's lines (card 182), so its tap goes straight to the
-  /// sounds. Neither giggle is recorded yet, so both are silent for now.
+  /// the character first, then the sounds. The asking character repeats the
+  /// round's cue; the other never says it (her voice on the other pole would
+  /// blur the picture), so her tap goes straight to the sounds — the giggle
+  /// it once played is retired and was never recorded, so no pause is lost.
+  /// At A0 either opening suits either character: the tapped one says hers.
   Future<void> tapCharacter({required bool piper}) async {
     if (_status == GameStatus.completed ||
         _status == GameStatus.showingFeedback ||
@@ -742,22 +924,20 @@ class LoudQuietGameState extends ChangeNotifier {
     final token = ++_token;
     _guidanceTimer?.cancel();
     _timer?.cancel();
+    _cancelVoiceTimers();
+    _audio.stopCurrentNote();
     final asking = asksLoud ? !piper : piper;
-    if (!asking) {
-      _status = GameStatus.playing;
-      notifyListeners();
-      await _audio.playVoiceLineAndAwait(
-        piper ? SharedVoiceLine.gigglePiper : SharedVoiceLine.giggleClef,
-      );
-      if (token != _token) return;
-    }
-    await _playRound(token);
+    final SpokenLine? line = agencyStage == AgencyStage.observe
+        ? (piper ? VoiceLine.lqPiperTapBoth : VoiceLine.lqClefTapBoth)
+        : (asking ? _roundCueLine : null);
+    await _speakThenPlay(token, line);
   }
 
   /// The adult's Skip: logged as a skip, never scored (card 173's rule).
   void escape() {
     if (_status == GameStatus.completed) return;
     _audio.stopCurrentNote();
+    _audio.stopCurrentClip();
     if (!_roundRecorded) _record(skipped: true);
     _advance();
   }
@@ -831,6 +1011,7 @@ class LoudQuietGameState extends ChangeNotifier {
   }
 
   void _cancelTimers() {
+    _cancelVoiceTimers();
     _timer?.cancel();
     _guidanceTimer?.cancel();
     _ringTimer?.cancel();
@@ -844,6 +1025,8 @@ class LoudQuietGameState extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     ++_token;
+    // A line must not follow the child out of the game.
+    _audio.stopCurrentClip();
     _cancelTimers();
     super.dispose();
   }

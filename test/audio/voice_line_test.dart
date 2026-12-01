@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ear_trainer/audio/shared_voice_line.dart';
+import 'package:ear_trainer/audio/spoken_line.dart';
 import 'package:ear_trainer/audio/voice_line.dart';
 
 void main() {
@@ -34,8 +36,8 @@ void main() {
     test('assetPath is named after the enum value directly, in '
         'assets/audio/voice/', () {
       expect(
-        VoiceLine.giveMeHigh.assetPath,
-        'assets/audio/voice/giveMeHigh.mp3',
+        VoiceLine.hlClefPutHighOnTop.assetPath,
+        'assets/audio/voice/hlClefPutHighOnTop.mp3',
       );
     });
   });
@@ -74,9 +76,76 @@ void main() {
       );
     });
 
-    test('no batch key reuses an existing VoiceLine\'s file', () {
-      final existing = {for (final v in VoiceLine.values) v.name};
-      expect(keys.where(existing.contains), isEmpty);
+    test('EVERY WIRED LINE IS FROM THIS BATCH: no older take is still a '
+        'line the games can play', () {
+      for (final v in <SpokenLine>[
+        ...VoiceLine.values,
+        ...SharedVoiceLine.values,
+      ]) {
+        expect(keys, contains(v.assetName), reason: v.assetName);
+      }
+    });
+
+    test('wired: all 42 but the two lines struck through in the Doc and the '
+        'four celebrations (no set-end moment fits them yet)', () {
+      final wired = {
+        for (final v in <SpokenLine>[
+          ...VoiceLine.values,
+          ...SharedVoiceLine.values,
+        ])
+          v.assetName,
+      };
+      expect(keys.where((k) => !wired.contains(k)).toSet(), {
+        'hlClefPopHigh',
+        'hlPiperPopLow',
+        'clefBrilliant',
+        'clefBrilliantAgain',
+        'piperGoodEar',
+        'piperGoodEarAgain',
+      });
+      expect(wired, hasLength(36));
+    });
+
+    test('THE SPEAKER IS WHO RECORDED IT: every line\'s isPiper matches its '
+        'delivered file', () {
+      final source = {for (final l in lines) l['key']: l['source'] as String};
+      for (final v in <SpokenLine>[
+        ...VoiceLine.values,
+        ...SharedVoiceLine.values,
+      ]) {
+        final file = source[v.assetName]!.split('/').last;
+        expect(file.startsWith('Piper_'), v.isPiper, reason: v.assetName);
+        expect(file.startsWith('Clef_'), !v.isPiper, reason: v.assetName);
+      }
+    });
+
+    test('CLEF NEVER ASKS FOR PIPER\'S POLE, NOR PIPER FOR CLEF\'S: a line '
+        'naming one pole is its owner\'s; only the openings, sign-offs and '
+        'the ordering line name both, by design', () {
+      final text = {for (final l in lines) l['key']: l['text'] as String};
+      for (final v in VoiceLine.values) {
+        final t = text[v.name]!.toLowerCase();
+        final clefPole = RegExp(r'\b(high|highest|loud)\b').hasMatch(t);
+        final piperPole = RegExp(r'\b(low|lowest|quiet)\b').hasMatch(t);
+        if (clefPole && piperPole) {
+          expect(
+            v.name,
+            matches(RegExp(r'TapBoth|YouDidIt|Order')),
+            reason: '${v.name} names both poles',
+          );
+        } else if (clefPole) {
+          expect(v.isPiper, isFalse, reason: '${v.name}: "$t"');
+        } else if (piperPole) {
+          expect(v.isPiper, isTrue, reason: '${v.name}: "$t"');
+        }
+      }
+    });
+
+    test('the lines with no pole word have both takes (rule 12)', () {
+      for (final speaker in [true, false]) {
+        expect(SharedVoiceLine.hmm(piper: speaker).isPiper, speaker);
+        expect(SharedVoiceLine.stall(piper: speaker).isPiper, speaker);
+      }
     });
 
     test('every voice mp3 has a mouth envelope', () {

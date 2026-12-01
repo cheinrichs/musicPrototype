@@ -1,129 +1,154 @@
 import 'spoken_line.dart';
 
-/// Spoken lines used by the agency-staged games (Trello card 91).
-/// [AudioController.playVoiceLine] silently no-ops on a missing asset
-/// (same fallback the Sound Playground uses for missing instrument
-/// clips). The on-screen caption no longer transcribes these lines (see [isPiper]'s
-/// doc comment), so a missing recording is otherwise silent.
+/// The games' spoken lines: High vs Low (`hl…`) and Loud or Quiet (`lq…`),
+/// from Cooper's 2026-11 batch, which covers every line of the Voice Lines
+/// Doc. Wording is the Doc's; the file is `assets/audio/voice/<name>.mp3`,
+/// and `tool/voice_batches/2026-11.json` records which delivered take
+/// became which key. Wired 2026-12-01 (Cooper: "yeah i want it
+/// prioritized"), replacing every older take in the same change.
 ///
-/// **No age bands (Cooper, 2026-11-29: out of the MVP).** One canonical
-/// script for every child, varied by delivery, never vocabulary. The quiz
-/// still asks a child's age and Settings shows it, but nothing reads it:
-/// no line, level or game changes with it. The nine band variants once
-/// listed below are retired (see the note after [giveMeLow]).
+/// The Doc's rules that shape where these play (docs/product/VOICE_LINES.md
+/// has the map):
+/// - **Rule 4, talk in the gaps:** an instruction before the sounds, silence
+///   while they play, feedback after. No line starts over a sound, and no
+///   line over another.
+/// - **Pole lines belong to the pole's owner:** Clef says high and loud,
+///   Piper low and quiet. A line naming both poles (the openings, the
+///   ordering line) leads with the speaker's own.
+/// - **Rule 12:** a line with no pole word is recorded by both and
+///   alternates — see `SharedVoiceLine`.
 ///
-/// Re-recorded 2026-09-04/05: nine lines replacing the original
-/// placeholder takes, plus one ([listenForLow]) filled from an earlier,
-/// separately-delivered take Cooper confirmed was already usable. A
-/// 2026-09-07 batch (Trello card "Voice clips for the next age band of
-/// High/Low") added the 4-5 and 6-7 bands, per Cooper's same-day script
-/// review comment on that card:
+/// ⚠️ THE MATCHING GROVE NEVER SPEAKS (Cooper, 2026-11-29): nothing here is
+/// reachable from `lib/games/matching_grove/`, and a test fails the build if
+/// it ever is.
 ///
-/// - **4-5's A0 pair became canonical for 2-3 too**, replacing
-///   [piperSaysLow]/[piperSaysLowSecond]/[clefSaysHigh]/
-///   [clefSaysHighSecond]'s recordings in place rather than adding four
-///   new near-duplicate members — the two scripts differed only by the
-///   word "one" ("That sounds high" vs. "That one sounds high"), and
-///   nothing in the app distinguishes those two bands yet anyway.
-/// - **"Drag it to me" is gone from every A2 line** — it ran the ladder
-///   backwards, putting the most hand-holding phrase in the least
-///   hand-holding bands.
-/// - **"Note", not "pitch"**, from 6-7 on — a note is a thing that just
-///   played; pitch is one more abstraction at the moment a child is
-///   trying to listen.
-/// - **The wrong-answer nudges** (`SharedVoiceLine.tryAgainClef`/
-///   `tryAgainPiper` and the four recorded for other
-///   bands) rotate in one pool for EVERY child (`NudgePool`, card 151):
-///   no age decides which plays.
-///
-/// All lines are gain-normalized together to their own target, separate
-/// from the note library (see tool/build_voice_lines.py — cross-batch
-/// consistency is a standing concern here, not a one-off: new lines
-/// arrive in whatever session Cooper's next batch of recording credits
-/// lands in, sometimes one at a time) and format-converted from the
-/// 24kHz mono WAVs Cooper delivers to this project's standard
-/// mono/44.1kHz/64kbps CBR mp3.
+/// Not members, so never played: the two High vs Low A1 "after" lines
+/// (`hlClefPopHigh`, `hlPiperPopLow`, struck through in the Doc), and the four
+/// shared celebrations (no set-end moment they fit yet). Their files stay,
+/// imported and unwired.
 enum VoiceLine implements SpokenLine {
-  /// Piper, narrating the lower instrument in Observe (A0) — spoken as
-  /// the first note of the pair. Canonical for both the 2-3 and 4-5
-  /// bands as of 2026-09-07 ("That one sounds low.") — see the class doc.
-  piperSaysLow,
+  // ---- High vs Low, A0 Observe (both on screen) ----
 
-  /// Piper, narrating the lower instrument in Observe (A0) — spoken as
-  /// the *second* note of the pair, continuing the sentence the first
-  /// note's narration started ("...and that one sounds low."). Distinct
-  /// recording from [piperSaysLow], not a reuse — the two are meant to
-  /// join into one sentence across the pair, so whichever narration
-  /// happens second needs the "and" continuation, not a repeat of the
-  /// first-note line.
-  piperSaysLowSecond,
+  /// The opening, alternating by round: "Give them both a tap — one sounds
+  /// high and one sounds low."
+  hlClefTapBoth,
 
-  /// Clef, narrating the higher instrument in Observe (A0) — spoken as
-  /// the first note of the pair. Canonical for both the 2-3 and 4-5
-  /// bands as of 2026-09-07 ("Ooh! That one sounds high!") — see the
-  /// class doc.
-  clefSaysHigh,
+  /// The opening, alternating by round: "Tap them both and have a listen."
+  hlPiperTapBoth,
 
-  /// Clef, narrating the higher instrument in Observe (A0) — spoken as
-  /// the *second* note of the pair ("...and ooh! That one sounds
-  /// high!") — see [piperSaysLowSecond]'s doc comment for why this is a
-  /// distinct recording rather than a reuse of [clefSaysHigh].
-  clefSaysHighSecond,
+  /// Narration after the high note: "That sounds high."
+  hlClefThatSoundsHigh,
 
-  /// Participate (A1) round prompt when the target is the higher one —
-  /// the 2-3-band phrasing ("Ooh! Listen for the high one!"). 4-5 asks
-  /// the same thing differently — see [listenForHigh45].
-  listenForHigh,
+  /// Narration after the high note when it is the second: "And that sounds
+  /// high."
+  hlClefAndThatSoundsHigh,
 
-  /// Participate (A1) round prompt when the target is the lower one —
-  /// Piper's equivalent of [listenForHigh]. The 2026-09 nine-line batch
-  /// covered every other line but not this one; filled from an earlier,
-  /// separately-delivered take instead (Cooper: "there's nothing wrong
-  /// with the listen for the low one line ... that line is fine for
-  /// use") rather than left silent — same 24kHz source format, and its
-  /// measured fundamental (108Hz) sits inside the 2026-09 Piper lines'
-  /// own range (106-142Hz).
-  listenForLow,
+  /// Narration after the low note: "That sounds low."
+  hlPiperThatSoundsLow,
 
-  /// Trigger (A2) round prompt when the target is the higher one — the
-  /// 2-3-band phrasing ("Give me the high one!"), from when Clef herself
-  /// was the fixed drop target the child dragged an instrument to (renamed
-  /// 2026-09 from `putMeOnHigh` when the drag direction reversed).
-  ///
-  /// **The mechanic has since moved on again, and this recording hasn't
-  /// caught up** (2026-09-27): the drop target is now a slot on the tree
-  /// near Clef, not Clef herself, so "give me" is no longer quite accurate
-  /// — the wanted line is something like "pop the high one up here by me"
-  /// or "bring the high one up to my branch" (Cooper), which keeps the same
-  /// favour-for-a-friend warmth this line had (losing that social exchange
-  /// was the one real cost of moving the target off the character; the
-  /// celebration pose now carries the "pleased afterwards" half of it — see
-  /// `docs/product/HIGH_LOW_SCREEN_LAYOUT.md`). Still the active, spoken
-  /// line at the one Trigger call site until a re-record exists: no
-  /// synthesized/placeholder audio was made for the new wording, and
-  /// silence would be a worse interim than a slightly dated but still warm
-  /// line. The caption (a separate, adult-facing string — see
-  /// `HighLowGameState.captionText`) already describes the round correctly
-  /// either way.
-  giveMeHigh,
+  /// Narration after the low note when it is the second: "And that sounds
+  /// low."
+  hlPiperAndThatSoundsLow,
 
-  /// Trigger (A2) round prompt when the target is the lower one — the
-  /// 2-3-band phrasing ("Give me the low one."). See [giveMeHigh]'s doc
-  /// comment — same history, same interim status. Piper no longer stands on
-  /// the tree herself (she's beside it, on the ground — see
-  /// `docs/product/HIGH_LOW_SCREEN_LAYOUT.md`), but the low slot is still
-  /// near the tree's base, close to where she now stands, so a future
-  /// "bring the low one down here by me" would still hold together
-  /// spatially.
-  giveMeLow;
+  /// The sign-off once both are tapped, alternating: "You did it! You played
+  /// the high one and the low one. Tap the arrow when you're ready."
+  hlClefYouDidIt,
 
-  // AGE BANDS ARE OUT OF THE MVP (Cooper, 2026-11-29): one canonical
-  // script, varied by DELIVERY, not vocabulary. The nine band lines that
-  // stood here (listenForHigh45, listenForLow45, giveMeHigh45, giveMeLow45,
-  // clefSaysHigher67, piperSaysLower67, piperSaysLower67Second,
-  // listenForLower67, whichIsLower67) were never wired and are no longer
-  // members; their recordings stay in assets/audio/voice/, marked
-  // retired-unused in that folder's README.
+  /// The same sign-off in Piper's voice.
+  hlPiperYouDidIt,
+
+  // ---- High vs Low, A1 Explore (the asking character only) ----
+
+  /// "Listen for the high one, then pop its bubble."
+  hlClefListenPopHigh,
+
+  /// "Listen for the low one, then pop its bubble."
+  hlPiperListenPopLow,
+
+  // ---- High vs Low, A2 Decide (the asking character only) ----
+
+  /// The intro rounds, naming the gesture: "Slide the high one up to the
+  /// top."
+  hlClefSlideHighUp,
+
+  /// "Slide the low one down to the bottom."
+  hlPiperSlideLowDown,
+
+  /// After the intro rounds: "Put the high one on top."
+  hlClefPutHighOnTop,
+
+  /// "Put the low one at the bottom."
+  hlPiperPutLowAtBottom,
+
+  // ---- High vs Low, Ordering (alternating by round) ----
+
+  /// "Put them in order — the highest up at the top, and the lowest down at
+  /// the bottom."
+  hlClefOrderHighestFirst,
+
+  /// "Put them in order — the lowest down at the bottom, and the highest up
+  /// at the top."
+  hlPiperOrderLowestFirst,
+
+  // ---- Loud or Quiet, A0 Observe (both on screen) ----
+
+  /// The opening, alternating: "Give them both a tap — one sounds loud and
+  /// one sounds quiet."
+  lqClefTapBoth,
+
+  /// The opening, alternating: "Tap them both and have a listen."
+  lqPiperTapBoth,
+
+  /// Narration after the loud one: "Wow — that one's loud!"
+  lqClefThatsLoud,
+
+  /// Narration after the quiet one: "Ooh, that one's a little quiet."
+  lqPiperThatsQuiet,
+
+  /// Reactive, occasional — after a second tap on the loud one: "Look at it
+  /// jump!"
+  lqClefLookItJump,
+
+  /// Reactive, occasional — after a second tap on the quiet one: "See? It
+  /// barely moved."
+  lqPiperBarelyMoved,
+
+  /// The sign-off, alternating: "You did it! You played the loud one and the
+  /// quiet one. Tap the arrow when you're ready."
+  lqClefYouDidIt,
+
+  /// The same sign-off in Piper's voice.
+  lqPiperYouDidIt,
+
+  // ---- Loud or Quiet, A1 Explore (the asking character only) ----
+
+  /// The intro rounds: "Listen for the loud one, then pop its bubble."
+  lqClefListenPopLoud,
+
+  /// "Listen for the quiet one, then pop its bubble."
+  lqPiperListenPopQuiet,
+
+  /// After the intro rounds: "Pop the bubble on the loud one."
+  lqClefPopLoud,
+
+  /// "Pop the bubble on the quiet one." (The whisper is in the delivery.)
+  lqPiperPopQuiet,
+
+  // ---- Loud or Quiet, A2 Decide (the asking character only) ----
+
+  /// The lock, the intro rounds: "The dial's locked. Help unlock it by
+  /// sliding the loud one to the far end."
+  lqClefDialLocked,
+
+  /// "The dial's locked. Help unlock it by sliding the quiet one to the near
+  /// end."
+  lqPiperDialLocked,
+
+  /// After the intro rounds: "Slide the loud one over to the far end."
+  lqClefSlideLoudFar,
+
+  /// "Slide the quiet one over to the near end."
+  lqPiperSlideQuietNear;
 
   @override
   String get assetName => name;
@@ -131,31 +156,9 @@ enum VoiceLine implements SpokenLine {
   @override
   String get assetPath => 'assets/audio/voice/$name.mp3';
 
-  /// True if Piper speaks this line, false if Clef does — every line
-  /// belongs to exactly one of them (Trello card 101: Piper owns low,
-  /// Clef owns high). Drives the "the talker moves" speaking indicator
-  /// (Trello card PIm7xE6n) — [HighLowGameState] uses this to know which
-  /// of Piper/Clef to animate for however long a given line actually
-  /// takes to play, rather than re-deriving the speaker from round
-  /// context (which round's [PitchDirection] happens to be centered has
-  /// nothing to do with which note a per-note Observe narration is
-  /// currently describing).
-  ///
-  /// The per-line caption this used to carry (a direct transcription,
-  /// e.g. "Piper: that one sounds low!") is gone — Trello card 5tdMOMh3
-  /// ("Captions become parent guidance, not a transcript of the voice
-  /// line") replaced it with six fixed captions keyed by stage and pole
-  /// only, not by band or by individual line; see
-  /// [HighLowGameState.captionText].
+  /// True if Piper speaks this line, false if Clef does: the key names the
+  /// speaker (`hlPiper…`, `lqClef…`), checked line by line by a test against
+  /// the batch manifest's source file names.
   @override
-  bool get isPiper => switch (this) {
-    VoiceLine.piperSaysLow => true,
-    VoiceLine.piperSaysLowSecond => true,
-    VoiceLine.clefSaysHigh => false,
-    VoiceLine.clefSaysHighSecond => false,
-    VoiceLine.listenForHigh => false,
-    VoiceLine.listenForLow => true,
-    VoiceLine.giveMeHigh => false,
-    VoiceLine.giveMeLow => true,
-  };
+  bool get isPiper => name.startsWith('hlPiper') || name.startsWith('lqPiper');
 }

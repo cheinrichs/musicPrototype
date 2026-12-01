@@ -10,6 +10,25 @@ instrument, so "put me on the high one" read backwards; the recording
 itself already said "give me the high one," so only the enum/asset names
 needed to catch up. See lib/audio/voice_line.dart's doc comments.)
 
+## Retired-unused, 2026-12-01: every older game line
+
+Replaced, in the same change, by the 2026-11 batch's lines (below). **Kept,
+not deleted** (their provenance is in `tool/build_voice_lines.py`); no
+code can reach them: they are no longer enum members, and a test fails if
+a wired line is not from the 2026-11 batch.
+
+| File | Line | Why retired | Replaced by |
+|---|---|---|---|
+| `clefSaysHigh.mp3`, `clefSaysHighSecond.mp3` | "Ooh, that one sounds high" (and the "and…" take) | The Doc now says "That sounds high." | `hlClefThatSoundsHigh`, `hlClefAndThatSoundsHigh` |
+| `piperSaysLow.mp3`, `piperSaysLowSecond.mp3` | "That one sounds low" | The Doc says "That sounds low." | `hlPiperThatSoundsLow`, `hlPiperAndThatSoundsLow` |
+| `listenForHigh.mp3`, `listenForLow.mp3` | "Ooh, listen for the high one" | Superseded by the bubble line | `hlClefListenPopHigh`, `hlPiperListenPopLow` |
+| `giveMeHigh.mp3`, `giveMeLow.mp3` | "Give me the high one" | First person, wrong target | `hlClefSlideHighUp` / `hlClefPutHighOnTop`, Piper's pair |
+| `tryAgainClef.mp3`, `tryAgainClef45.mp3`, `tryAgainPiper.mp3`, `tryAgainPiper45.mp3`, `tryAgainPiper67.mp3`, `tryAgainPiper8plus.mp3` | "Nearly!" / "So close!" nudges | Untrue with two options; evaluative | `clefHmm`, `piperHmm`, on a pattern only |
+
+Never recorded, and gone from the code: the arrow cue ("Press the arrow
+when you're done!", replaced by the A0 sign-off) and the giggle (retired
+in the Doc). Both used to play as silence.
+
 ## Retired-unused, 2026-11-29: the age-band lines
 
 **Age bands are out of the MVP** (Cooper, 2026-11-29: "i think age bands
@@ -34,14 +53,10 @@ the mapping from upload to file is still in `tool/build_voice_lines.py`.
 | `listenForLower67.mp3` | 6-7 | Piper, "Listen for the lower note." |
 | `whichIsLower67.mp3` | 6-7 | Piper, "Which note is lower?" |
 
-⚠️ **The other four band recordings are NOT unused**: `tryAgainClef45`,
-`tryAgainPiper45`, `tryAgainPiper67` and `tryAgainPiper8plus` play today,
-for every child of any age, in the rotating wrong-answer nudge pool
-(`lib/games/shared/nudges.dart`, card 151) beside `tryAgainClef`/
-`tryAgainPiper`. No age picks between them. The Doc retires that whole
-"nearly / so close" set in favour of "Hmm" (now recorded: `clefHmm`,
-`piperHmm`); the six leave the pool when "Hmm" is wired, and are marked
-retired then.
+The other four band recordings (`tryAgainClef45`, `tryAgainPiper45`,
+`tryAgainPiper67`, `tryAgainPiper8plus`) played in the rotating nudge pool
+until 2026-12-01, when "Hmm" replaced the pool: retired with the rest of
+the "nearly" set (above).
 
 ## 2026-11: the bubble and agency lines (42)
 
@@ -75,7 +90,13 @@ with:
 - Two High vs Low lines the Doc strikes through were recorded anyway
   (`hlClefPopHigh`, `hlPiperPopLow`). Imported; not wired unless Cooper
   wants them.
-- Not yet `VoiceLine` members: wiring them is the next step.
+- **WIRED 2026-12-01** (Cooper: "yeah i want it prioritized"): 36 of the
+  42 are now `VoiceLine` / `SharedVoiceLine` members and play. Not wired:
+  the two struck-through lines above, and the four celebrations
+  (`clefBrilliant`, `clefBrilliantAgain`, `piperGoodEar`,
+  `piperGoodEarAgain`) — no set-end moment fits them yet (a stone's set
+  leaves at once, and card 196 removed "play again", which the "Again?"
+  takes promise). Where each wired line plays: docs/product/VOICE_LINES.md.
 
 ## 2026-09-07: the 4-5 and 6-7 age bands
 

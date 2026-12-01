@@ -12,119 +12,112 @@ both the design and the build record.
 
 - **Mechanic:** Trello card 231. At A1 Explore, in both games, repeated tapping is retired:
   the child **pops a bubble to commit**.
-- **⚠️ NO AUDIO IS BEING GENERATED.** Trello card 210 stands: whether a human voice actor
-  replaces the provisional voices is open, and the inventory is large enough that nobody
-  wants to record it twice. Nothing below is wired until that is settled.
+- **Card 210's hold has expired.** It held off GENERATING audio so nothing was recorded
+  twice; Cooper has now recorded the Doc. Whether a human actor replaces these voices later
+  is still open, and changes nothing here: a new take replaces a file under the same key.
 
-**Where the build's lines live:** `lib/audio/voice_line.dart` (`VoiceLine`, game lines),
-`lib/audio/shared_voice_line.dart` (`SharedVoiceLine`, lines any game uses),
-`assets/audio/voice/<enum name>.mp3` (one file per enum member), and
-`tool/build_voice_lines.py` (which source recording became which file).
+**Where the build's lines live:** `lib/audio/voice_line.dart` (`VoiceLine`, the games'
+lines), `lib/audio/shared_voice_line.dart` (`SharedVoiceLine`, the no-pole lines),
+`assets/audio/voice/<enum name>.mp3`, and `tool/voice_batches/2026-11.json` (which delivered
+take became which key).
 
 Update this file in the same commit as any line that is recorded, wired, unwired or retired.
 
-Status checked against the code on 2026-11-29.
+Status checked against the code on 2026-12-01.
 
 ## ⚠️ One script, no age bands (Cooper, 2026-11-29)
 
 **Age bands are out of the MVP.** There is ONE canonical script for every child, varied by
 DELIVERY (pace, warmth, the whisper), never by vocabulary. Nothing in the build picks a line,
-level or game by age. The setup quiz still asks the age and Settings still shows it (it costs
-nothing and may be wanted later), but no code reads it; a round report no longer claims one
-(schema 2). The nine recorded band lines are retired-unused (see Retired, below).
+level or game by age.
 
-## ⚠️ 2026-11-29: all 42 lines of the Doc are recorded, NOT YET WIRED
+## ✅ WIRED 2026-12-01: 36 of the 42 lines (Cooper: "yeah i want it prioritized")
 
-Cooper's 2026-11 batch covers every line in the Doc (both games, A0/A1/A2, ordering, "Hmm",
-both stall nudges, the four celebrations) plus the two struck-through High vs Low "after"
-lines. Imported as `assets/audio/voice/<key>.mp3`; the mapping from each key to its delivered
-file and its line is `tool/voice_batches/2026-11.json`. They are files only: no enum member,
-no call site yet. The tables below describe what plays TODAY, until wiring replaces them.
+Every older take was retired in the same change (see Retired, below), so the two never
+diverge. **Not wired:** the two High vs Low A1 "after" lines the Doc strikes through
+(`hlClefPopHigh`, `hlPiperPopLow`), and the four celebrations: no set-end moment fits them
+yet (a Journey stone's set leaves at once, and card 196 removed "play again", which the
+"Again?" takes promise). Cooper's call where they go.
 
----
+⚠️ **THE MATCHING GROVE NEVER SPEAKS** (Cooper, 2026-11-29). Nothing in
+`lib/games/matching_grove/` can reach a line (a test fails the build if it does), and the
+Grove stops any line still sounding from another screen before its first melody.
 
-## What the build plays today, against the doc's current wording
+### How the rules are built in
 
-"Matches the doc" means the recording says what the Google Doc now says. A recorded,
-wired line that no longer matches still plays until its replacement is recorded: silence
-would be worse.
+- **Rule 4, talk in the gaps.** Every round's cue plays BEFORE its sounds. A0's narration
+  starts once a note has FINISHED (the 1.65 s sample, after the last of three strikes for a
+  short sound like the xylophone). A round's next line waits for the last landing note (the
+  Observe flight's hold and Explore's post-pop dwell were raised to cover it). A child's tap,
+  pop or drop silences whatever is being said. Tests run every stage of both games on a
+  clock with each line's real length and fail on any line over a sound or another line.
+- **Pole lines belong to the pole's owner**, checked line by line against the recorded
+  text. Only the openings, sign-offs and ordering line name both poles, leading with the
+  speaker's own.
+- **Rule 12, alternate.** A0's opening and sign-off alternate by round (the sign-off by the
+  character who did not open). "Hmm" and the stall nudge are recorded by both; at A1 and
+  A2 only the asking character is on screen, so she says them, and the asker changes with
+  the round's pole: no voice ever comes from an empty stage.
+- **Rule 2, patterns not errors.** "Hmm" only after two wrong pops (A1) or two wrong drops
+  (A2) in a row. A single wrong drop now says nothing (it used to play a "Nearly" nudge
+  every time).
 
-### High vs Low
+### ⚠️ Starting values for Cooper's ear (constants)
 
-| Stage | Line (by role) | Asset | Recorded | Wired | Matches the doc? |
-|---|---|---|---|---|---|
-| A0 | Clef narration, first / second note | `clefSaysHigh`, `clefSaysHighSecond` | yes | yes | ⚠️ No. Recorded "Ooh, that one sounds high"; the doc now has "That sounds high" |
-| A0 | Piper narration, first / second note | `piperSaysLow`, `piperSaysLowSecond` | yes | yes | ⚠️ No. Recorded "That one sounds low"; the doc has "That sounds low" |
-| A1 | Clef intro | `listenForHigh` | yes | yes | ⚠️ No: superseded by the bubble line (below) |
-| A1 | Piper intro | `listenForLow` | yes | yes | ⚠️ No: superseded by the bubble line |
-| A2 | Clef / Piper ask | `giveMeHigh`, `giveMeLow` | yes | yes | ⚠️ No: RETIRED in the doc (first person, wrong target) |
-| any | Clef / Piper wrong-answer nudge | `tryAgainClef`, `tryAgainPiper` (shared) | yes | yes | ⚠️ No: RETIRED ("Nearly" is untrue with two options); replaced by "Hmm" |
-| A0 | Arrow cue | `pressTheArrowWhenDone` (shared) | no | yes | ⚠️ No: RETIRED ("press" → "tap", "done" → "ready"); the A0 sign-off carries the arrow now |
-| any | Character-tap giggle, Clef / Piper | `giggleClef`, `gigglePiper` (shared) | no | yes | ⚠️ No: the giggle is RETIRED |
+- **Intro rounds:** each character's FIRST ask in a set gets the intro line, later asks the
+  after line (`introAsksPerCharacter = 1`, both games). The Doc names no number.
+- **Stall:** "Pop a bubble when…" once a round, after 8 s with the bubbles awake and nothing
+  done; any tap, pop or replay restarts the wait (`stallDelay`).
+- **Reactive lines (Loud or Quiet A0):** on a child's SECOND tap of a side in a round; later
+  taps say nothing.
 
-### Loud or Quiet
+### What a child hears, in order
 
-Nothing in the doc's Loud or Quiet section is recorded. The game today speaks only the
-shared nudges and giggles above (`lib/games/loud_quiet/state/loud_quiet_game_state.dart`).
+**High vs Low**
 
----
+| Stage | When | Line |
+|---|---|---|
+| A0 | Round start, before the notes | Opening, alternating: Clef "Give them both a tap…" / Piper "Tap them both and have a listen." |
+| A0 | After each note of the pair | "That sounds high." / "And that sounds low." (owner of each note) |
+| A0 | After each tapped note | "That sounds high." / "That sounds low." |
+| A0 | After the tap that earns the arrow | Sign-off, the character who did not open: "You did it! … Tap the arrow when you're ready." |
+| A1 | Round start | "Listen for the high one, then pop its bubble." (or Piper's low) |
+| A1 | 8 s stalled | "Pop a bubble when you've decided." / "…when you're ready." |
+| A1 | Two wrong pops | "Hmm" |
+| A2 | Round start | First ask: "Slide the high one up to the top." Later: "Put the high one on top." (Piper's pair for low) |
+| A2 | Two wrong drops | "Hmm", then the cue again, then the notes |
+| Ordering | Round start, alternating | "Put them in order — …", each leading with her own pole |
+| any | Tap the asking character | Her cue, then the notes. The other character: the notes only |
 
-## Recorded 2026-11 (see above), not wired yet
+**Loud or Quiet**
 
-The list below was the recording brief; every role in it now has a take.
-
-Wording: the Google Doc. This is the list by role, so nothing is missed when recording
-resumes.
-
-### New at A1 Explore, the bubble mechanic (card 231): 6 lines
-
-| Game | Role | Clef | Piper |
-|---|---|---|---|
-| High vs Low | Intro | "Listen for the high one…" | "Listen for the low one…" |
-| High vs Low | After | "Pop the bubble on the high one." | "Pop the bubble on the low one." |
-| Loud or Quiet | Intro | "Listen for the loud one…" | "Listen for the quiet one…" |
-| Loud or Quiet | After | "Pop the bubble on the loud one." | "Pop the bubble on the quiet one." |
-| Both games (shared) | Stall nudge | "Pop a bubble when you've decided." | "Pop a bubble when you're ready." |
-
-(That is ten takes for six roles: the stall nudge is one pair shared by both games.)
-
-### Elsewhere, per the doc
-
-- **High vs Low A0:** the openings (one each), the narration in the doc's new wording, and the
-  sign-off (both record it, alternating).
-- **High vs Low A2:** intro and after, one each.
-- **Ordering:** one full line each, leading with her own pole.
-- **Nudges, both games:** a single **"Hmm"** per character. ⚠️ The six earlier nudges are
-  superseded. Do not re-expand them: Cooper will see whether "Hmm" feels insufficient in
-  game first.
-- **Loud or Quiet A0:** openings, narration, the occasional reactive lines, and the sign-off.
-- **Loud or Quiet A2:** the lock line, which is ALSO the Decide intro prompt (one line now,
-  each character recording only her own pole), and the after lines.
-  ⚠️ **"Far end" / "near end", not "loud end" / "quiet end".** The child already knows which
-  instrument is loud, so repeating the pole word locates nothing; "far" does. The far-is-loud
-  mapping is taught by the apparatus (card 208: the needle sweeps further for louder).
-  **"Far" means far ALONG THE DIAL, not far across the screen.** That distinction is what
-  retired "over at the far side". No layout change may break it: the loud end must stay the
-  end the needle reaches last.
-- **Shared celebration:** two per character.
+| Stage | When | Line |
+|---|---|---|
+| A0 | Round start | Opening, alternating: Clef "Give them both a tap — one sounds loud and one sounds quiet." / Piper "Tap them both and have a listen." |
+| A0 | After each sound | "Wow — that one's loud!" / "Ooh, that one's a little quiet." |
+| A0 | After a tapped sound | The same; on a second tap of a side, "Look at it jump!" / "See? It barely moved." |
+| A0 | After the tap that earns the arrow | Sign-off by the character who did not open |
+| A1 | Round start | First ask: "Listen for the loud one, then pop its bubble." Later: "Pop the bubble on the loud one." (Piper's quiet pair) |
+| A1 | 8 s stalled / two wrong pops | Stall nudge / "Hmm" |
+| A2 | Round start | First ask: "The dial's locked. Help unlock it by sliding the loud one to the far end." Later: "Slide the loud one over to the far end." (Piper: quiet, near end) |
+| A2 | Two wrong drops | "Hmm" (a single wrong drop: silent, the lock stays shut) |
 
 ---
 
 ## Retired
 
-Asset status as of 2026-11-20. "Still wired" means the code still calls it: that is for the
-recording pass to resolve (wire the replacement and unwire this in the same commit), not
-before, per card 210.
+Status as of 2026-12-01: nothing retired is still called. Every replacement was wired in the
+same change that unwired the old line.
 
 | Retired line | Why | Asset | Still wired? |
 |---|---|---|---|
 | A1 keep-going cue, "Try tapping the high one again and again", and its siblings, both games | Taught the dead tapping mechanic (card 231) | none: never recorded, never in the code | no |
 | Loud or Quiet stall nudges "Try tapping one", "Go on, give one a poke" | Same | none: never recorded, never in the code | no |
-| "Give me the high one" / "Give me the low one" | First person, wrong target | `giveMeHigh`, `giveMeLow` (+ `45` variants) | ⚠️ yes (A2) |
-| "Nearly" / "so close" nudges | Untrue with two options; evaluative | `tryAgainClef`, `tryAgainPiper` (+ `45`, `67`, `8plus` variants) | ⚠️ yes (the two base takes) |
-| The six-nudge set | Superseded by a single "Hmm" | as above | ⚠️ yes |
-| "Press the arrow when you're done!" | press → tap, done → ready | `pressTheArrowWhenDone` (not recorded) | ⚠️ yes (A0; silent, no file) |
-| The giggle | Retired in the doc | `giggleClef`, `gigglePiper` (not recorded) | ⚠️ yes (silent, no files) |
+| "Give me the high one" / "Give me the low one" | First person, wrong target | `giveMeHigh`, `giveMeLow` (+ `45` variants) | no (2026-12-01) |
+| "Nearly" / "so close" nudges | Untrue with two options; evaluative | `tryAgainClef`, `tryAgainPiper` (+ `45`, `67`, `8plus` variants) | no (2026-12-01) |
+| The six-nudge set | Superseded by a single "Hmm" | as above | no (2026-12-01) |
+| "Press the arrow when you're done!" | press → tap, done → ready | `pressTheArrowWhenDone` (not recorded) | no (2026-12-01) |
+| The giggle | Retired in the doc | `giggleClef`, `gigglePiper` (not recorded) | no (2026-12-01) |
 | "Tap Piper Fox / Clef to hear it again" | Nobody to redirect to with one character on screen | none | no |
 | All "Pop the…" / "Pop it on the dial" variants of the British idiom | The British "pop" is killed so "pop the bubble" is unambiguous | none | no |
 | "over at the far side" | Side-specific; the layout moves | none | no |
@@ -137,9 +130,8 @@ before, per card 210.
 `piperSaysLower67Second`, `listenForLower67`, `whichIsLower67`. Never wired; no longer
 `VoiceLine` members; the files stay (`assets/audio/voice/README.md` records each).
 
-⚠️ **Not unused:** the four band nudges `tryAgainClef45`, `tryAgainPiper45`, `tryAgainPiper67`,
-`tryAgainPiper8plus` play today for every child in the rotating nudge pool, with no age
-choosing among them. They go with the rest of the "nearly" set when "Hmm" is wired.
+The four band nudges (`tryAgainClef45`, `tryAgainPiper45`, `tryAgainPiper67`,
+`tryAgainPiper8plus`) left with the rest of the "nearly" set on 2026-12-01.
 
 ---
 
