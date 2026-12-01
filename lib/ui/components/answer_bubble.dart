@@ -92,6 +92,15 @@ class _AnswerBubbleState extends State<AnswerBubble> {
     super.didUpdateWidget(old);
     if (widget.bursting && !old.bursting) {
       _play('burst');
+    } else if (old.bursting && !widget.bursting) {
+      // A NEW ROUND REUSES THIS BUBBLE (Cooper, 2026-12-01: round two of a
+      // Grove set showed one bubble). The screens key a bubble by its side,
+      // so the one that burst last round is the same widget this round; a
+      // burst leaves nothing drawn and nothing tappable, so without this
+      // reset that side had no bubble at all — the answer given away, or no
+      // way to give it. Back to a whole bubble.
+      _timer?.cancel();
+      setState(() => _frame = ('idle', 0));
     } else if (widget.wiggles != old.wiggles && !widget.bursting) {
       _play('wiggle');
     }

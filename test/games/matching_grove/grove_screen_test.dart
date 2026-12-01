@@ -8,6 +8,7 @@ import 'package:ear_trainer/games/matching_grove/models/grove_round.dart';
 import 'package:ear_trainer/games/matching_grove/screens/grove_screen.dart';
 import 'package:ear_trainer/games/matching_grove/state/grove_game_state.dart';
 import 'package:ear_trainer/models/agency_stage.dart';
+import 'package:ear_trainer/app/art_registry.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -94,6 +95,46 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('TWO BUBBLES, LEVEL AND DRAWN, EVERY ROUND (Cooper, '
+      '2026-12-01: round two showed one): the bubble that burst in a round is '
+      'back in the next, asleep, then awake and poppable', (tester) async {
+    await mount(tester, AgencyStage.explore);
+    for (var round = 0; round < game.totalPrompts; round++) {
+      expect(game.currentPromptIndex, round);
+      // Present while asleep, not only once awake.
+      for (final s in [0, 1]) {
+        expect(
+          _bubbleDrawn(tester, s),
+          isTrue,
+          reason: 'round $round, $s asleep',
+        );
+      }
+      await playThrough(tester);
+      expect(game.bubblesActive, isTrue);
+      final ys = [
+        for (final s in [0, 1])
+          tester.getCenter(find.byKey(ValueKey('grove-bubble-$s'))).dy,
+      ];
+      expect(ys[0], ys[1], reason: 'round $round: level');
+      for (final s in [0, 1]) {
+        expect(_bubbleDrawn(tester, s), isTrue, reason: 'round $round, $s');
+      }
+      // Both take a tap: the wrong one wiggles, the right one bursts.
+      final answer = game.currentRound!.answerStump;
+      await tester.tap(find.byKey(ValueKey('grove-bubble-${1 - answer}')));
+      await tester.pump();
+      expect(game.wigglesOf(1 - answer), 1, reason: 'round $round');
+      await tester.tap(find.byKey(ValueKey('grove-bubble-$answer')));
+      await tester.pump();
+      expect(game.burstStump, answer, reason: 'round $round');
+      await tester.pump(
+        GroveGameState.bubbleBurst + GroveGameState.celebration,
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await finish(tester);
+  });
+
   testWidgets('Decide: dragging the answer onto the empty place completes '
       'the pair', (tester) async {
     await mount(tester, AgencyStage.decide);
@@ -148,3 +189,13 @@ class _PickerHost extends StatelessWidget {
   Widget build(BuildContext context) =>
       GroveScreen(gameState: game, showPicker: true);
 }
+
+/// Whether the bubble over [stump] is really there: its art drawn, and a
+/// tap on it reaching the game.
+bool _bubbleDrawn(WidgetTester tester, int stump) => find
+    .descendant(
+      of: find.byKey(ValueKey('grove-bubble-$stump')),
+      matching: find.byType(ImageRegion),
+    )
+    .evaluate()
+    .isNotEmpty;

@@ -236,6 +236,16 @@ void main() {
     game.dispose();
   });
 
+  test('no caption says "tune": that word is card 235\'s, the '
+      'cross-instrument game (Cooper, 2026-12-01)', () {
+    for (final stage in AgencyStage.values) {
+      final game = _game(_FakeGrove(), stage: stage)..startGame();
+      expect(game.captionText!.toLowerCase(), isNot(contains('tune')));
+      expect(game.captionText!.length, lessThanOrEqualTo(30));
+      game.dispose();
+    }
+  });
+
   test('SILENT MEANS SILENT: no Grove code can reach a voice line, a nudge '
       'or any speech (Cooper, 2026-11-29)', () {
     final banned = RegExp(

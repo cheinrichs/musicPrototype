@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ear_trainer/ui/theme/theme.dart';
 import 'package:ear_trainer/ui/components/round_set_progress_bar.dart';
+import 'package:ear_trainer/app/art_registry.dart';
 import 'package:ear_trainer/app/config.dart';
 import 'package:ear_trainer/app/router.dart';
 import 'package:ear_trainer/app/state/dev_settings_state.dart';
@@ -1263,6 +1264,56 @@ void main() {
       expect(bubbles().every((b) => b.awake), isTrue);
       expect(state.bubblesActive, isTrue);
       state.dispose();
+    });
+
+    testWidgets('TWO BUBBLES, LEVEL AND DRAWN, EVERY ROUND: the bubble that '
+        'burst in one round is whole again in the next (the Grove\'s '
+        'round-two bug, 2026-12-01, came from the shared bubble)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = roomyViewport;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final state = HighLowGameState(
+        totalPrompts: 5,
+        agencyStage: AgencyStage.explore,
+        generator: PromptGenerator(random: Random(2)),
+      );
+      await tester.pumpWidget(
+        MaterialApp(home: HighLowScreen(gameState: state)),
+      );
+      await tester.pump();
+      bool drawn(int side) => find
+          .descendant(
+            of: find.byKey(ValueKey('bubble-$side')),
+            matching: find.byType(ImageRegion),
+          )
+          .evaluate()
+          .isNotEmpty;
+      for (var round = 0; round < state.totalPrompts - 1; round++) {
+        expect(state.currentPromptIndex, round);
+        for (final side in [0, 1]) {
+          expect(drawn(side), isTrue, reason: 'round $round, side $side');
+        }
+        for (var i = 0; i < 100 && !state.bubblesActive; i++) {
+          await tester.pump(const Duration(milliseconds: 200));
+        }
+        expect(state.bubblesActive, isTrue, reason: 'round $round');
+        expect(
+          tester.getRect(find.byKey(const ValueKey('bubble-0'))).top,
+          tester.getRect(find.byKey(const ValueKey('bubble-1'))).top,
+        );
+        final target = state.currentPrompt!.targetSide;
+        await tester.tap(find.byKey(ValueKey('bubble-$target')));
+        await tester.pump();
+        expect(state.burstSide, target, reason: 'round $round');
+        for (var i = 0; i < 40 && state.currentPromptIndex == round; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+      state.dispose();
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 10));
     });
 
     testWidgets('the bubbles (card 231): one over each instrument at EXACTLY '

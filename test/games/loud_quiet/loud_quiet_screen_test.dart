@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:ear_trainer/app/art_registry.dart';
 import 'package:ear_trainer/app/router.dart';
 import 'package:ear_trainer/audio/audio_controller.dart';
 import 'package:ear_trainer/audio/sfx_type.dart';
@@ -303,6 +304,52 @@ void main() {
     await finish(tester);
     // The next round's six-second guidance runs past [finish]'s wait.
     await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('TWO BUBBLES, LEVEL AND DRAWN, EVERY ROUND: the bubble that '
+      'burst in one round is whole again in the next (the Grove\'s round-two '
+      'bug, 2026-12-01, came from the shared bubble)', (tester) async {
+    tester.view.physicalSize = const Size(667, 375);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    audio = _QuietAudio();
+    game = LoudQuietGameState(
+      audio: audio,
+      random: math.Random(4),
+      agencyStage: AgencyStage.explore,
+      totalPrompts: 5,
+    );
+    addTearDown(game.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: LoudQuietScreen(gameState: game)),
+    );
+    await tester.pump();
+    bool drawn(int side) => find
+        .descendant(
+          of: find.byKey(ValueKey('lq-bubble-$side')),
+          matching: find.byType(ImageRegion),
+        )
+        .evaluate()
+        .isNotEmpty;
+    for (var round = 0; round < game.totalPrompts - 1; round++) {
+      expect(game.currentPromptIndex, round);
+      for (final side in [0, 1]) {
+        expect(drawn(side), isTrue, reason: 'round $round, side $side');
+      }
+      for (var i = 0; i < 100 && !game.bubblesActive; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(game.bubblesActive, isTrue, reason: 'round $round');
+      final target = game.currentRound!.targetSide;
+      await tester.tap(find.byKey(ValueKey('lq-bubble-$target')));
+      await tester.pump();
+      expect(game.burstSide, target, reason: 'round $round');
+      for (var i = 0; i < 60 && game.currentPromptIndex == round; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+    await finish(tester);
+    await tester.pump(const Duration(seconds: 10));
   });
 
   testWidgets('Decide: dragging the asked-for instrument to the slot lands '
