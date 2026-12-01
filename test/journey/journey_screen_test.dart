@@ -211,4 +211,45 @@ void main() {
     expect(journey.current, 6);
     expect(journey.decorations, hasLength(1));
   });
+
+  testWidgets('THE MUTED BACKGROUND (Cooper, 2026-11-29): only the painted '
+      'map is filtered, at 60% saturation and 1.02 brightness — nothing '
+      'drawn over it is', (tester) async {
+    await mount(tester);
+    final tone = find.byKey(const ValueKey('journey-backdrop-tone'));
+    expect(tone, findsOneWidget);
+    expect(
+      tester.widget<ColorFiltered>(tone).colorFilter,
+      ColorFilter.matrix(JourneyBackdropTone.matrix()),
+    );
+    expect(JourneyBackdropTone.saturation, 0.60);
+    expect(JourneyBackdropTone.brightness, 1.02);
+    // Inside the filter: the forest tiles and nothing else.
+    final images = tester.widgetList<Image>(
+      find.descendant(of: tone, matching: find.byType(Image)),
+    );
+    expect(images, isNotEmpty);
+    for (final image in images) {
+      expect(
+        (image.image as AssetImage).assetName,
+        'assets/images/backgrounds/learning_paths/Forest.png',
+      );
+    }
+    // And the filter holds no other layer: one filter on the whole map.
+    expect(find.byType(ColorFiltered), findsOneWidget);
+  });
+
+  test('the tone keeps greys grey and only mutes colour', () {
+    final m = JourneyBackdropTone.matrix(saturation: 0.6, brightness: 1);
+    List<double> apply(List<double> rgb) => [
+      for (var r = 0; r < 3; r++)
+        m[r * 5] * rgb[0] + m[r * 5 + 1] * rgb[1] + m[r * 5 + 2] * rgb[2],
+    ];
+    final grey = apply([100, 100, 100]);
+    for (final c in grey) {
+      expect(c, closeTo(100, 1e-9));
+    }
+    final green = apply([40, 200, 40]);
+    expect(green[1] - green[0], closeTo(0.6 * 160, 1e-9));
+  });
 }

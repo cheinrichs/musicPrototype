@@ -1525,6 +1525,59 @@ class JourneyMapGeometry {
   Offset get giftCentre => Offset(visibleWidth * 0.62, size.height * 0.6);
 }
 
+/// The map's painted background, MUTED: its saturation and brightness
+/// (Cooper, 2026-11-29: "having a slightly more muted background will help
+/// the stones and characters pop better against it"; he chose "the 60%
+/// saturation with the slight brightness lift" from a four-way comparison).
+///
+/// ⚠️ THE BACKGROUND ONLY. The point is the GAP between background and
+/// foreground, so nothing drawn over it (stones, pin, Piper, Clef, chest,
+/// decorations, rail) is filtered. A colour filter in code, never a
+/// re-exported asset, so the original stays intact and these are numbers to
+/// tune on a device. Never opacity: blending toward what is behind would
+/// lift the dark recesses between the trees and flatten the depth;
+/// saturation keeps the tonal structure.
+abstract final class JourneyBackdropTone {
+  /// The background's saturation, as a share of the art's own.
+  static const double saturation = 0.60;
+
+  /// The background's brightness, as a multiple of the art's own.
+  static const double brightness = 1.02;
+
+  /// The colour matrix for [saturation] and [brightness] (Rec. 709 luma
+  /// weights, so greys stay grey).
+  static List<double> matrix({
+    double saturation = JourneyBackdropTone.saturation,
+    double brightness = JourneyBackdropTone.brightness,
+  }) {
+    const lr = 0.2126, lg = 0.7152, lb = 0.0722;
+    final s = saturation, k = brightness;
+    final ir = (1 - s) * lr, ig = (1 - s) * lg, ib = (1 - s) * lb;
+    return [
+      k * (ir + s),
+      k * ig,
+      k * ib,
+      0,
+      0,
+      k * ir,
+      k * (ig + s),
+      k * ib,
+      0,
+      0,
+      k * ir,
+      k * ig,
+      k * (ib + s),
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+    ];
+  }
+}
+
 class _Backdrop extends StatelessWidget {
   final double width;
   final JourneyMapGeometry g;
@@ -1538,19 +1591,23 @@ class _Backdrop extends StatelessWidget {
       top: g.tileTop,
       height: g.tileHeight,
       width: n * g.tileWidth,
-      child: Row(
-        children: [
-          for (var i = 0; i < n; i++)
-            SizedBox(
-              width: g.tileWidth,
-              height: g.tileHeight,
-              // Mirrored every other tile so the seams meet themselves.
-              child: Transform.flip(
-                flipX: i.isOdd,
-                child: Image.asset(g.path.asset, fit: BoxFit.fill),
+      child: ColorFiltered(
+        key: const ValueKey('journey-backdrop-tone'),
+        colorFilter: ColorFilter.matrix(JourneyBackdropTone.matrix()),
+        child: Row(
+          children: [
+            for (var i = 0; i < n; i++)
+              SizedBox(
+                width: g.tileWidth,
+                height: g.tileHeight,
+                // Mirrored every other tile so the seams meet themselves.
+                child: Transform.flip(
+                  flipX: i.isOdd,
+                  child: Image.asset(g.path.asset, fit: BoxFit.fill),
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
