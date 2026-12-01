@@ -7,11 +7,15 @@ import '../../high_low/models/high_low_instrument.dart';
 /// The Matching Grove's tiers (MATCHING_GROVE_SPEC.md §13). Three notes at
 /// every tier; the ladder describes how hard the DIFFERENT pairs are.
 ///
-/// Only T1 is built (the brief: "T1 at minimum, so it is playable"). The
-/// rest are recorded in the spec and wait on Cooper's interval sizes.
+/// T1 and T2 are built: both change the CONTOUR, by wide steps, which
+/// needs nothing more from Cooper. T3–T6 change one interval and wait on
+/// his interval sizes (§13, "still to set").
 enum GroveTier {
   /// The CONTOUR changes, with wide intervals, at the LAST note.
-  t1;
+  t1,
+
+  /// The CONTOUR changes, with wide intervals, at the MIDDLE note.
+  t2;
 
   String get label => 'T${index + 1}';
 }
@@ -116,13 +120,51 @@ class GroveGenerator {
   /// cannot is left out of the tier, never given a degraded pair (§13).
   static List<HighLowInstrument> eligibleFor(GroveTier tier) => [
     for (final i in cardInstruments)
-      if (_differentPairs(notesFor(i).toSet()).isNotEmpty) i,
+      if (differentPairs(tier, notesFor(i).toSet()).isNotEmpty) i,
   ];
 
-  /// Every T1 (reference, different) pair [notes] allows: the reference
-  /// moves by two wide steps; the different melody keeps its first two notes
-  /// and turns its last step the other way, by a wide step.
-  static List<(List<int>, List<int>)> _differentPairs(Set<int> notes) {
+  /// Every (reference, different) pair [notes] allows at [tier].
+  static List<(List<int>, List<int>)> differentPairs(
+    GroveTier tier,
+    Set<int> notes,
+  ) => switch (tier) {
+    GroveTier.t1 => _lastNotePairs(notes),
+    GroveTier.t2 => _middleNotePairs(notes),
+  };
+
+  /// T2: the reference moves by two wide steps; the different melody keeps
+  /// its FIRST and LAST notes and moves its middle note to the other side of
+  /// the first, so the first step turns the other way. Every step of both
+  /// melodies is wide.
+  static List<(List<int>, List<int>)> _middleNotePairs(Set<int> notes) {
+    final pairs = <(List<int>, List<int>)>[];
+    for (final n0 in notes) {
+      for (final s1 in [-1, 1]) {
+        for (final w1 in wideSteps) {
+          final n1 = n0 + s1 * w1;
+          if (!notes.contains(n1)) continue;
+          for (final s2 in [-1, 1]) {
+            for (final w2 in wideSteps) {
+              final n2 = n1 + s2 * w2;
+              if (!notes.contains(n2)) continue;
+              for (final w3 in wideSteps) {
+                final moved = n0 - s1 * w3;
+                if (!notes.contains(moved)) continue;
+                if (!wideSteps.contains((n2 - moved).abs())) continue;
+                pairs.add(([n0, n1, n2], [n0, moved, n2]));
+              }
+            }
+          }
+        }
+      }
+    }
+    return pairs;
+  }
+
+  /// T1: the reference moves by two wide steps; the different melody keeps
+  /// its first two notes and turns its last step the other way, by a wide
+  /// step.
+  static List<(List<int>, List<int>)> _lastNotePairs(Set<int> notes) {
     final pairs = <(List<int>, List<int>)>[];
     for (final n0 in notes) {
       for (final s1 in [-1, 1]) {
@@ -153,15 +195,17 @@ class GroveGenerator {
     final instruments = eligibleFor(tier);
     return [
       for (final same in sames)
-        _round(instruments[_random.nextInt(instruments.length)], same),
+        _round(instruments[_random.nextInt(instruments.length)], same, tier),
     ];
   }
 
-  GroveRound _round(HighLowInstrument instrument, bool same) {
-    final pairs = _differentPairs(notesFor(instrument).toSet());
+  GroveRound _round(HighLowInstrument instrument, bool same, GroveTier tier) {
+    final pairs = differentPairs(tier, notesFor(instrument).toSet());
     final (reference, different) = pairs[_random.nextInt(pairs.length)];
     // Which melody is heard first is random too, so the changed one is not
-    // always second.
+    // always second. A "same" trial is the reference twice, so same and
+    // different melodies come from one pool and cannot be told apart by
+    // range.
     final changedFirst = _random.nextBool();
     final a = same || !changedFirst ? reference : different;
     final b = same ? reference : (changedFirst ? reference : different);

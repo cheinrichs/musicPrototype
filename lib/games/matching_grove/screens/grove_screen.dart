@@ -21,6 +21,7 @@ import '../../high_low/widgets/character_art.dart';
 import '../../high_low/widgets/high_low_header.dart';
 import '../../high_low/widgets/mouth_frames.dart';
 import '../models/card_sheets.dart';
+import '../models/grove_round.dart';
 import '../models/grove_layout.dart';
 import '../state/grove_game_state.dart';
 
@@ -30,7 +31,10 @@ class GroveScreen extends StatefulWidget {
   /// Injected by tests; the screen makes its own otherwise.
   final GroveGameState? gameState;
 
-  const GroveScreen({super.key, this.gameState});
+  /// Show the level picker even with an injected game (tests of the picker).
+  final bool showPicker;
+
+  const GroveScreen({super.key, this.gameState, this.showPicker = false});
 
   @override
   State<GroveScreen> createState() => _GroveScreenState();
@@ -51,14 +55,16 @@ class _GroveScreenState extends State<GroveScreen> {
     _game = widget.gameState ?? GroveGameState();
     _game.addListener(_onChanged);
     // A test's injected game starts at once; Cooper picks a level first.
-    if (!_ownsGame) {
+    if (!_ownsGame && !widget.showPicker) {
       _choosing = false;
       WidgetsBinding.instance.addPostFrameCallback((_) => _game.startGame());
     }
   }
 
-  void _start(AgencyStage stage) {
-    _game.agencyStage = stage;
+  void _start(AgencyStage stage, GroveTier tier) {
+    _game
+      ..agencyStage = stage
+      ..tier = tier;
     setState(() => _choosing = false);
     _game.startGame();
   }
@@ -461,9 +467,16 @@ class _GroveCard extends StatelessWidget {
 }
 
 /// Cooper's level picker: the Grove is a dev-profile play-test for now.
-class _LevelGate extends StatelessWidget {
-  final ValueChanged<AgencyStage> onStart;
+class _LevelGate extends StatefulWidget {
+  final void Function(AgencyStage stage, GroveTier tier) onStart;
   const _LevelGate({required this.onStart});
+
+  @override
+  State<_LevelGate> createState() => _LevelGateState();
+}
+
+class _LevelGateState extends State<_LevelGate> {
+  GroveTier _tier = GroveTier.t1;
 
   @override
   Widget build(BuildContext context) {
@@ -474,11 +487,26 @@ class _LevelGate extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                'Matching Grove (T1, silent)',
-                style: AppTypography.heading2,
+              Text('Matching Grove (silent)', style: AppTypography.heading2),
+              const SizedBox(height: AppSpacing.md),
+              // The tier: which kind of difference the "different" pairs
+              // have (MATCHING_GROVE_SPEC.md §13).
+              SegmentedButton<GroveTier>(
+                key: const ValueKey('grove-tier'),
+                segments: [
+                  for (final t in GroveTier.values)
+                    ButtonSegment(
+                      value: t,
+                      label: Text(switch (t) {
+                        GroveTier.t1 => 'T1: last note',
+                        GroveTier.t2 => 'T2: middle note',
+                      }),
+                    ),
+                ],
+                selected: {_tier},
+                onSelectionChanged: (s) => setState(() => _tier = s.single),
               ),
-              const SizedBox(height: AppSpacing.lg),
+              const SizedBox(height: AppSpacing.md),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -487,13 +515,13 @@ class _LevelGate extends StatelessWidget {
                       padding: const EdgeInsets.all(AppSpacing.sm),
                       child: FilledButton(
                         key: ValueKey('grove-start-${stage.name}'),
-                        onPressed: () => onStart(stage),
+                        onPressed: () => widget.onStart(stage, _tier),
                         child: Text(stage.label),
                       ),
                     ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.sm),
               TextButton(
                 onPressed: () => context.go(AppRoutes.home),
                 child: const Text('Back'),

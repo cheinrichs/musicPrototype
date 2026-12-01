@@ -4,6 +4,7 @@ import 'package:ear_trainer/audio/sfx_type.dart';
 import 'package:ear_trainer/games/high_low/models/high_low_instrument.dart';
 import 'package:ear_trainer/games/matching_grove/audio/grove_audio.dart';
 import 'package:ear_trainer/games/matching_grove/models/grove_layout.dart';
+import 'package:ear_trainer/games/matching_grove/models/grove_round.dart';
 import 'package:ear_trainer/games/matching_grove/screens/grove_screen.dart';
 import 'package:ear_trainer/games/matching_grove/state/grove_game_state.dart';
 import 'package:ear_trainer/models/agency_stage.dart';
@@ -115,4 +116,34 @@ void main() {
     expect(tester.takeException(), isNull);
     await finish(tester);
   });
+
+  testWidgets('the level picker starts the chosen tier at the chosen level', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(667, 375);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = GroveGameState(audio: _FakeGrove(), random: math.Random(1));
+    await tester.pumpWidget(MaterialApp(home: _PickerHost(game: game)));
+    await tester.tap(find.text('T2: middle note'));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('grove-start-explore')));
+    await tester.pump();
+    expect(game.tier, GroveTier.t2);
+    expect(game.agencyStage, AgencyStage.explore);
+    await tester.pumpWidget(const SizedBox());
+    game.dispose();
+    await tester.pump(const Duration(seconds: 6));
+  });
+}
+
+/// The screen as Cooper meets it: its own picker first. The game is
+/// injected only so the test can read it afterwards.
+class _PickerHost extends StatelessWidget {
+  final GroveGameState game;
+  const _PickerHost({required this.game});
+
+  @override
+  Widget build(BuildContext context) =>
+      GroveScreen(gameState: game, showPicker: true);
 }

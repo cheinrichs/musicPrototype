@@ -164,6 +164,39 @@ void main() {
       }
     });
 
+    test('a T2 "different" pair keeps its FIRST and LAST notes and moves '
+        'the MIDDLE one, turning the contour; every step wide', () {
+      final g = GroveGenerator(random: math.Random(4));
+      var differents = 0;
+      for (var n = 0; n < 300; n++) {
+        for (final r in g.set(2, tier: GroveTier.t2)) {
+          for (final m in [...r.melodyA, ...r.melodyB]) {
+            expect(r.instrument.availableMidis, contains(m));
+          }
+          if (r.same) continue;
+          differents++;
+          expect(r.melodyA.first, r.melodyB.first);
+          expect(r.melodyA.last, r.melodyB.last);
+          expect(r.melodyA[1], isNot(r.melodyB[1]));
+          expect(contourOf(r.melodyA).first, -contourOf(r.melodyB).first);
+          for (final m in [r.melodyA, r.melodyB]) {
+            for (var i = 1; i < 3; i++) {
+              expect(
+                GroveGenerator.wideSteps,
+                contains((m[i] - m[i - 1]).abs()),
+              );
+            }
+          }
+        }
+      }
+      expect(differents, greaterThan(200));
+      // ignore: avoid_print
+      print(
+        'T2 instruments: '
+        '${GroveGenerator.eligibleFor(GroveTier.t2).map((i) => i.name).join(', ')}',
+      );
+    });
+
     test('every note is one the instrument really has — and never the '
         'xylophone\'s quieter low end', () {
       final g = GroveGenerator(random: math.Random(9));

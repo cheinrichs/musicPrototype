@@ -1,4 +1,30 @@
-# Same or Different (the Matching Grove): reconciliation notes (NOT BUILT YET)
+# Same or Different (the Matching Grove): reconciliation notes
+
+## ⚠️ What is built (2026-11-29): a SILENT play-test, T1 and T2
+
+Cooper: "play the matching meadow game without the voice lines and that may
+help me clarify what needs to be explicitly said." So `lib/games/matching_grove/`
+has NO character speech of any kind (a test scans its code for any route to a
+voice line). Adult captions in the top bar only. On the adult profile's Games
+screen only; never dealt by the Journey; a set never moves a child's agency or
+level.
+
+- **Melodies:** `audio/melody_renderer.dart` mixes real note samples into one
+  buffer at fixed sample positions from ONE template, so §13's guard 2
+  (identical timing) is structural. A "same" pair is one buffer played twice.
+- **Tiers:** T1 (contour, last note) and T2 (contour, middle note). T3–T6 wait
+  on Cooper's interval sizes.
+- **Starting guesses for Cooper's ear** (each one constant): "wide" steps 4–7
+  semitones (`GroveGenerator.wideSteps`); notes 420 ms, onsets 460 ms apart,
+  60 ms fade (`MelodyTemplate.standard`); 700 ms between the two melodies
+  (`GroveGameState.melodyGap`).
+- **Observe's arrow:** once both pairs have been touched (§12's open threshold).
+- **Explore:** sleeping-then-waking bubbles, first pop answers (card 231), as
+  the other games; §7's five-tap rule is not used. Silent, so no nudge.
+- **Decide:** ⚠️ built as the THREE-STUMP triangle (a scaled-up stump as the
+  raised pedestal, Cooper's 2026-11-29 suggestion), which reverses amendment
+  A1 below. Raised with Cooper; the mechanics are the same either way.
+
 
 ⚠️ **THE AUTHORITATIVE DESIGN IS COOPER'S SPEC:
 [`MATCHING_GROVE_SPEC.md`](MATCHING_GROVE_SPEC.md)** (supplied 2026-11-14,
