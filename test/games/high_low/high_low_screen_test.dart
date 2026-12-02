@@ -1305,10 +1305,6 @@ void main() {
           await tester.pump(const Duration(milliseconds: 200));
         }
         expect(state.bubblesActive, isTrue, reason: 'round $round');
-        expect(
-          tester.getRect(find.byKey(const ValueKey('bubble-0'))).top,
-          tester.getRect(find.byKey(const ValueKey('bubble-1'))).top,
-        );
         final target = state.currentPrompt!.targetSide;
         await tester.tap(find.byKey(ValueKey('bubble-$target')));
         await tester.pump();
@@ -1322,20 +1318,22 @@ void main() {
       await tester.pump(const Duration(seconds: 10));
     });
 
-    testWidgets('BUBBLES SIT JUST ABOVE THE TALLEST INSTRUMENT\'S ART, level '
-        'with each other (Cooper, 2026-12-02: far too high over two squat '
-        'xylophones) — never each over its own instrument', (tester) async {
-      Future<(Rect, Rect, double)> round(
+    testWidgets('EACH BUBBLE SITS JUST ABOVE ITS OWN INSTRUMENT\'S ART '
+        '(Cooper, 2026-12-02: far too high over squat xylophones); swapping '
+        'which side is high never moves a bubble — position follows the art, '
+        'never the answer (card 231)', (tester) async {
+      Future<(Rect, Rect, double, double)> round(
         HighLowInstrument a,
-        HighLowInstrument b,
-      ) async {
+        HighLowInstrument b, {
+        bool leftHigh = false,
+      }) async {
         tester.view.physicalSize = roomyViewport;
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
         final state = HighLowGameState(
           totalPrompts: 3,
           agencyStage: AgencyStage.explore,
-          generator: _Pair(a, b),
+          generator: _Pair(a, b, leftHigh: leftHigh),
         );
         await tester.pumpWidget(
           MaterialApp(home: HighLowScreen(gameState: state)),
@@ -1350,36 +1348,35 @@ void main() {
               box.height * i.looksFor(2)[side == 0 ? 0 : 1].heightFraction;
         }
 
-        final tallest = [artTop(0, a), artTop(1, b)].reduce(min);
+        final tops = (artTop(0, a), artTop(1, b));
         state.dispose();
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(seconds: 10));
-        return (b0, b1, tallest);
+        return (b0, b1, tops.$1, tops.$2);
       }
 
-      final (x0, x1, xTop) = await round(
-        HighLowInstrument.xylophone,
-        HighLowInstrument.xylophone,
-      );
-      expect(x0.top, x1.top, reason: 'level');
-      expect(x0.bottom, closeTo(xTop, 0.5), reason: 'just above the art');
-      final (m0, m1, mTop) = await round(
+      final (x0, _, xTop, _) = await round(
         HighLowInstrument.xylophone,
         HighLowInstrument.violin,
       );
-      expect(m0.top, m1.top, reason: 'level, tall beside short');
-      expect(m0.bottom, closeTo(mTop, 0.5), reason: 'over the tallest');
-      expect(
-        x0.top - m0.top,
-        greaterThan(30),
-        reason: 'two short ones bring the pair down',
+      final (_, v1, _, vTop) = await round(
+        HighLowInstrument.xylophone,
+        HighLowInstrument.violin,
       );
+      expect(x0.bottom, closeTo(xTop, 0.5), reason: 'over the xylophone');
+      expect(v1.bottom, closeTo(vTop, 0.5), reason: 'over the violin');
+      expect(x0.top - v1.top, greaterThan(30), reason: 'the short one lower');
+      final (s0, s1, _, _) = await round(
+        HighLowInstrument.xylophone,
+        HighLowInstrument.violin,
+        leftHigh: true,
+      );
+      expect(s0, x0, reason: 'the high side changed; the bubble did not');
+      expect(s1, v1);
     });
 
-    testWidgets('the bubbles (card 231): one over each instrument at EXACTLY '
-        'the same height, a 60 pt touch square each, never touching', (
-      tester,
-    ) async {
+    testWidgets('the bubbles (card 231): one over each instrument, a 60 pt '
+        'touch square each, never touching', (tester) async {
       for (final viewport in [roomyViewport, const Size(667, 375)]) {
         final state = await pumpKnownRound(
           tester,
@@ -1388,7 +1385,6 @@ void main() {
         );
         final a = tester.getRect(find.byKey(const ValueKey('bubble-0')));
         final b = tester.getRect(find.byKey(const ValueKey('bubble-1')));
-        expect(a.top, b.top, reason: 'the same height');
         expect(a.width, 60);
         expect(b.left - a.right, greaterThan(20), reason: '$viewport');
         state.dispose();
@@ -2107,11 +2103,13 @@ class _LongVoiceAudio implements AudioController {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
-/// Every round: [a] on the left, [b] on the right, a fifth apart.
+/// Every round: [a] on the left, [b] on the right, a fifth apart; the
+/// right one higher unless [leftHigh].
 class _Pair extends PromptGenerator {
   final HighLowInstrument a;
   final HighLowInstrument b;
-  _Pair(this.a, this.b) : super(random: Random(1));
+  final bool leftHigh;
+  _Pair(this.a, this.b, {this.leftHigh = false}) : super(random: Random(1));
 
   @override
   HighLowPrompt generatePrompt({
@@ -2119,8 +2117,8 @@ class _Pair extends PromptGenerator {
     required ConceptTier tier,
     required PitchDirection targetDirection,
   }) => HighLowPrompt(
-    firstMidi: 72,
-    secondMidi: 79,
+    firstMidi: leftHigh ? 79 : 72,
+    secondMidi: leftHigh ? 72 : 79,
     firstInstrument: a,
     secondInstrument: b,
     promptNumber: promptNumber,

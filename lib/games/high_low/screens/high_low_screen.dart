@@ -883,30 +883,33 @@ class _HighLowScreenState extends State<HighLowScreen> {
             rect: ContinueBar.rectFor(layout.screen, layout.insets),
             child: ContinueBar(onTap: _gameState.tapArrow),
           ),
-        // Explore's bubbles (card 231), one over each instrument, BOTH AT
-        // EXACTLY THE SAME HEIGHT — a bubble higher over the high one would
-        // give the answer away without a sound. Over everything, to be
-        // tapped.
+        // Explore's bubbles (card 231), one just above each instrument's own
+        // art. Over everything, to be tapped.
         if (_gameState.agencyStage == AgencyStage.explore)
           for (final side in [0, 1])
             if (_gameState.bubblesShown || _gameState.burstSide == side)
               _buildBubble(
                 layout,
                 side,
-                bubbleCentreY(layout, size.height, [
-                  (
-                    groundY + leftFeetLift,
-                    leftCharSize *
-                        _gameState.leftInstrument.looksFor(2)[0].heightFraction,
-                  ),
-                  (
-                    groundY + rightFeetLift,
-                    rightCharSize *
-                        _gameState.rightInstrument
-                            .looksFor(2)[1]
-                            .heightFraction,
-                  ),
-                ]),
+                side == 0
+                    ? bubbleCentreY(
+                        layout,
+                        size.height,
+                        groundY + leftFeetLift,
+                        leftCharSize *
+                            _gameState.leftInstrument
+                                .looksFor(2)[0]
+                                .heightFraction,
+                      )
+                    : bubbleCentreY(
+                        layout,
+                        size.height,
+                        groundY + rightFeetLift,
+                        rightCharSize *
+                            _gameState.rightInstrument
+                                .looksFor(2)[1]
+                                .heightFraction,
+                      ),
               ),
         // No Listen Again button (Trello card 195): tapping either character
         // replays the round — see [_tappable].
@@ -914,22 +917,24 @@ class _HighLowScreenState extends State<HighLowScreen> {
     );
   }
 
-  /// The bubbles' shared height: just above the TALLEST instrument's art in
-  /// this round, and clear of the top bar. [art] is each side's (feet above
-  /// the screen's bottom, drawn art height).
+  /// A bubble's height: just above ITS OWN instrument's drawn art (feet
+  /// [feet] above the screen's bottom, art [art] tall), clear of the top bar
+  /// (Cooper, 2026-12-02: bubbles sat far above squat xylophones).
   ///
-  /// ⚠️ ONE HEIGHT FOR BOTH, ALWAYS (Cooper, 2026-12-02: bubbles sat far
-  /// above two squat xylophones). Never each over its own instrument: with
-  /// a tall one and a short one the bubbles would sit at different heights
-  /// and their position would give the answer away. Anchored to the
-  /// tallest, the pair comes down together when every instrument is short.
+  /// ⚠️ WHAT CARD 231 ACTUALLY FORBIDS: a bubble's position derived from the
+  /// ANSWER — drawn higher because its instrument plays the high note.
+  /// Following the instrument's ARTWORK is not that: art height is
+  /// independent of which side is given the high note, which is randomised
+  /// every round, so the same pair can be high-left one round and
+  /// high-right the next with the bubbles unmoved. Do not "fix" this back to
+  /// one shared height.
   static double bubbleCentreY(
     SceneLayout layout,
     double screenHeight,
-    List<(double, double)> art,
+    double feet,
+    double art,
   ) {
-    final tallest = art.map((a) => a.$1 + a.$2).reduce((a, b) => a > b ? a : b);
-    final aboveBox = screenHeight - tallest - bubbleHit / 2;
+    final aboveBox = screenHeight - feet - art - bubbleHit / 2;
     final belowBar =
         layout.insets.top + SceneLayout.topBarClearance + bubbleHit / 2;
     return aboveBox > belowBar ? aboveBox : belowBar;

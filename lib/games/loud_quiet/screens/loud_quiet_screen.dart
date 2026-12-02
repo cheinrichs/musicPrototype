@@ -278,13 +278,14 @@ class _LoudQuietScreenState extends State<LoudQuietScreen> {
             rect: ContinueBar.rectFor(layout.screen, layout.insets),
             child: ContinueBar(onTap: _game.tapArrow),
           ),
-        // Explore's bubbles (card 231), one over each instrument, BOTH AT
-        // EXACTLY THE SAME HEIGHT and identical — nothing about a bubble may
-        // tell the loud one from the quiet. Over everything, to be tapped.
+        // Explore's bubbles (card 231), identical, one just above each
+        // instrument's art — never placed by the answer: nothing about a
+        // bubble may tell the loud one from the quiet. Over everything, to be
+        // tapped.
         if (round != null && _game.agencyStage == AgencyStage.explore)
           for (var side = 0; side < round.sideCount; side++)
             if (_game.bubblesShown || _game.burstSide == side)
-              _buildBubble(layout, side, _bubbleCentreY(layout)),
+              _buildBubble(layout, side, _bubbleCentreY(layout, side)),
       ],
     );
   }
@@ -297,26 +298,22 @@ class _LoudQuietScreenState extends State<LoudQuietScreen> {
   /// The bubbles' one shared height: just above the tallest instrument of
   /// the round (both sides are the same instrument at Explore, so this
   /// never differs by side), and clear of the top bar.
-  double _bubbleCentreY(LoudQuietLayout layout) {
+  /// [side]'s bubble: just above its own instrument's ART, not its box — a
+  /// wide instrument stands on the box's bottom, shorter than the box. Every
+  /// side of a round here is the same instrument, so the bubbles are level
+  /// anyway; per-instrument anchoring is safe because art height never
+  /// follows the answer (see `HighLowScreen.bubbleCentreY`).
+  double _bubbleCentreY(LoudQuietLayout layout, int side) {
     final round = _game.currentRound!;
-    var top = double.infinity;
-    for (var side = 0; side < round.sideCount; side++) {
-      final instrument = round.instrumentOf(side);
-      final box =
-          layout.instrumentSize *
-          LoudQuietLayout.scaleOf(instrument, layout.instrumentCount);
-      final feet = layout.screen.height - layout.groundY;
-      // The ART's top, not its box's: a wide instrument stands on the box's
-      // bottom, shorter than the box (Cooper, 2026-12-02). One height for
-      // every bubble, over the tallest — never each over its own.
-      final art =
-          box *
-          HighLowInstrument.looksForRound(
-            round.instruments,
-          )[side].heightFraction;
-      final head = feet - box * instrument.floatFraction - art;
-      if (head < top) top = head;
-    }
+    final instrument = round.instrumentOf(side);
+    final box =
+        layout.instrumentSize *
+        LoudQuietLayout.scaleOf(instrument, layout.instrumentCount);
+    final feet = layout.screen.height - layout.groundY;
+    final art =
+        box *
+        HighLowInstrument.looksForRound(round.instruments)[side].heightFraction;
+    final top = feet - box * instrument.floatFraction - art;
     final aboveBox = top - bubbleHit / 2;
     final belowBar =
         layout.insets.top + SceneLayout.topBarClearance + bubbleHit / 2;
