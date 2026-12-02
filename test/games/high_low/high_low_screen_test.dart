@@ -542,14 +542,16 @@ void main() {
 
     testWidgets('A0 · Observe: Clef stands BIG on the bottom platform, so the '
         'platforms mostly disappear behind her (card 222) — bigger than her '
-        'tree size elsewhere, her feet on the bottom platform', (tester) async {
+        'tree size elsewhere, her feet on the GROUND below the bottom platform '
+        '(Cooper, 2026-12-02)', (tester) async {
       await startAt(tester, 'A1 · Explore');
       final usual = frameRect(tester, 'clef-mouth-0');
       await startAt(tester, 'A0 · Observe');
       final big = frameRect(tester, 'clef-mouth-0');
       expect(big.height, greaterThan(usual.height * 2.5));
       final layout = SceneLayout(roomyViewport, noteCount: 2);
-      expect(big.bottom, closeTo(layout.platform(2).dy, 1));
+      expect(big.bottom, closeTo(layout.observeClefPerch.dy, 1));
+      expect(big.bottom, greaterThan(layout.platform(2).dy + 20));
     });
 
     testWidgets(

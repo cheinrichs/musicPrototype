@@ -59,11 +59,13 @@ void main() {
         height: l.instrumentSize,
       );
 
-      test('A0: Clef stands on the bottom platform, as large as fits — her '
-          'arm short of the screen edge (NOT the inset: one size in both '
+      test('A0: Clef stands on the GROUND below the bottom platform (Cooper, '
+          '2026-12-02), sized as large as fits from that platform — her arm '
+          'short of the screen edge (NOT the inset: one size in both '
           'orientations), her head under the top bar (card 222)', () {
         final l = two();
-        expect(l.observeClefPerch, l.platform(2));
+        expect(l.observeClefPerch.dx, l.platform(2).dx);
+        expect(l.observeClefPerch.dy, greaterThan(l.platform(2).dy + 20));
         final b = l.observeClefBounds(pulse: SceneLayout.maxCharacterGrowth);
         expect(
           b.right,
@@ -76,11 +78,14 @@ void main() {
           greaterThanOrEqualTo(insets.top + SceneLayout.topBarClearance - 0.01),
         );
         expect(b.bottom, closeTo(l.observeClefPerch.dy, 0.01));
-        // Limited by one of the two, never by an arbitrary multiplier.
+        // Sized from the platform, limited by one of the two, never by an
+        // arbitrary multiplier: lowering her feet does not change her size.
+        final drop = l.observeClefPerch.dy - l.platform(2).dy;
         expect(
           (b.right - (size.width - SceneLayout.observeClefEdgeMargin)).abs() <
                   0.5 ||
-              (b.top - insets.top - SceneLayout.topBarClearance).abs() < 0.5,
+              (b.top - drop - insets.top - SceneLayout.topBarClearance).abs() <
+                  0.5,
           isTrue,
         );
       });

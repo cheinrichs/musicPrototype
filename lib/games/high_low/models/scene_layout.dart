@@ -195,8 +195,24 @@ class SceneLayout {
   // when the phone turned would look broken in a way that a hand partly
   // behind the island does not. Her head stops under the top bar.
 
-  /// Where Clef's feet go at A0: the bottom platform.
-  Offset get observeClefPerch => platform(platformCentres.length - 1);
+  /// Where Clef's feet go at A0: ON THE GROUND below the bottom platform,
+  /// where its stem meets the roots (Cooper, 2026-12-02: "on the ground at
+  /// the same scale ... slightly lower so she also covers that first
+  /// platform"). Standing on it left its top face showing under her feet —
+  /// a slot still on offer. Her SIZE is still set from the platform
+  /// ([observeClefHeight]), so lowering her never changes her scale.
+  Offset get observeClefPerch => Offset(
+    _observeClefSizingFeet.dx,
+    treeRect.top + observeClefGround * treeHeight,
+  );
+
+  /// Where the bottom platform's stem meets the roots, as a fraction of the
+  /// tree art's height (the platform's top face is at 0.739), read off the
+  /// art.
+  static const double observeClefGround = 0.845;
+
+  /// The bottom platform: what her size is measured from.
+  Offset get _observeClefSizingFeet => platform(platformCentres.length - 1);
 
   /// How far short of the screen's right edge her arm stops: clear of the
   /// rounded corner (the same margin as `CutoutInsets.cornerMargin`).
@@ -228,8 +244,9 @@ class SceneLayout {
   double get observeClefHeight {
     final grown = 1 + maxCharacterGrowth;
     final reach = _clefSpeakingReach;
-    final right = screen.width - observeClefEdgeMargin - observeClefPerch.dx;
-    final up = observeClefPerch.dy - insets.top - topBarClearance;
+    final right =
+        screen.width - observeClefEdgeMargin - _observeClefSizingFeet.dx;
+    final up = _observeClefSizingFeet.dy - insets.top - topBarClearance;
     return math.min(right / reach.right, up / reach.up) / grown;
   }
 
