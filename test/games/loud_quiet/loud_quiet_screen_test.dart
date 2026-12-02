@@ -17,6 +17,9 @@ import 'package:ear_trainer/games/loud_quiet/state/loud_quiet_game_state.dart';
 import 'package:ear_trainer/models/agency_stage.dart';
 import 'package:ear_trainer/models/game_status.dart';
 import 'package:ear_trainer/ui/components/drop_snap.dart';
+import 'package:ear_trainer/games/high_low/widgets/character_art.dart';
+
+import '../../audio/timeline_audio.dart';
 
 class _QuietAudio implements AudioController {
   int notes = 0;
@@ -351,6 +354,67 @@ void main() {
     }
     await finish(tester);
     await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('THE SPEAKER\'S MOUTH MOVES (Cooper, 2026-12-02: no mouth moved '
+      'in Loud or Quiet): Clef\'s opening opens her mouth, Piper\'s stays '
+      'shut; then Piper\'s line opens hers', (tester) async {
+    tester.view.physicalSize = const Size(667, 375);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final timeline = TimelineAudio();
+    final g = LoudQuietGameState(
+      audio: timeline,
+      random: math.Random(4),
+      agencyStage: AgencyStage.observe,
+      totalPrompts: 3,
+    );
+    await tester.pumpWidget(MaterialApp(home: LoudQuietScreen(gameState: g)));
+    Set<String> open(String who) {
+      final result = <String>{};
+      for (final o
+          in find
+              .descendant(
+                of: find.byType(CharacterSprite),
+                matching: find.byType(Opacity),
+              )
+              .evaluate()) {
+        if ((o.widget as Opacity).opacity != 1.0) continue;
+        final key =
+            (o.findAncestorWidgetOfExactType<Positioned>()!.key!
+                    as ValueKey<String>)
+                .value;
+        if (key.startsWith('$who-mouth-') && key != '$who-mouth-0') {
+          result.add(key);
+        }
+      }
+      return result;
+    }
+
+    final clefOpen = <String>{};
+    final piperOpen = <String>{};
+    // Clef's 6.3 s opening.
+    for (var t = 0; t < 3000; t += 50) {
+      await tester.pump(const Duration(milliseconds: 50));
+      clefOpen.addAll(open('clef'));
+      piperOpen.addAll(open('piper'));
+    }
+    expect(g.speakingIsPiper, isFalse);
+    expect(clefOpen, isNotEmpty, reason: 'Clef\'s mouth opened');
+    expect(piperOpen, isEmpty, reason: 'Piper is not speaking');
+    // On to the quiet sound's name, in Piper's voice.
+    for (var t = 0; t < 12000 && !(g.speakingIsPiper ?? false); t += 50) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    for (var t = 0; t < 1000; t += 50) {
+      await tester.pump(const Duration(milliseconds: 50));
+      piperOpen.addAll(open('piper'));
+    }
+    expect(piperOpen, isNotEmpty, reason: 'Piper\'s mouth opened');
+    g.dispose();
+    timeline.close();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 15));
   });
 
   testWidgets('Decide: dragging the asked-for instrument to the slot lands '

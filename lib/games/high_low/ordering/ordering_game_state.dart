@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../../../audio/audio_controller.dart';
 import '../../../audio/sfx_type.dart';
 import '../../../audio/strike_figure.dart';
+import '../../../audio/spoken_line.dart';
 import '../../../audio/voice_line.dart';
 import '../../../models/concept_tier.dart';
 import '../../../models/game_status.dart';
@@ -190,17 +191,23 @@ class OrderingGameState extends ChangeNotifier {
     unawaited(_speakThenPlay(token));
   }
 
-  /// The round's line BEFORE its notes (voice rule 4), one character per
-  /// round, alternating — Piper first, as the Doc lists them. Each says the
-  /// full line, leading with her own pole. A tap during it stops the line
-  /// and the notes it would have led into: the child is already listening.
+  /// The round's line BEFORE its notes (voice rule 4). The Doc alternates
+  /// the two characters by round, but this screen shows CLEF ONLY, and no
+  /// voice may come from an empty stage: Clef says hers every round until
+  /// Piper stands here too (then alternate, Piper first, as the Doc lists
+  /// them). A tap during it stops the line and the notes it would have led
+  /// into: the child is already listening.
   Future<void> _speakThenPlay(int roundToken) async {
     final sequence = _sequenceToken;
-    await _audio.playVoiceLineAndAwait(
-      _promptIndex.isEven
-          ? VoiceLine.hlPiperOrderLowestFirst
-          : VoiceLine.hlClefOrderHighestFirst,
-    );
+    const line = VoiceLine.hlClefOrderHighestFirst;
+    _speakingLine = line;
+    final generation = ++_speakingGeneration;
+    notifyListeners();
+    await _audio.playVoiceLineAndAwait(line);
+    if (generation == _speakingGeneration && !_disposed) {
+      _speakingLine = null;
+      notifyListeners();
+    }
     if (roundToken != _roundToken || sequence != _sequenceToken) return;
     await _runSequence(roundToken);
   }
@@ -435,8 +442,16 @@ class OrderingGameState extends ChangeNotifier {
     _finishRound(skipped: true);
   }
 
+  /// The line being spoken (Clef's mouth follows it), or null.
+  SpokenLine? get speakingLine => _speakingLine;
+  SpokenLine? _speakingLine;
+  int get speakingGeneration => _speakingGeneration;
+  int _speakingGeneration = 0;
+  bool _disposed = false;
+
   @override
   void dispose() {
+    _disposed = true;
     _audio.stopCurrentClip();
     _cancelRoundTimers();
     super.dispose();

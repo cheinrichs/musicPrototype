@@ -26,7 +26,7 @@ import '../../high_low/ordering/ordering_slot.dart';
 import '../../high_low/widgets/character_art.dart';
 import '../../high_low/widgets/high_low_header.dart';
 import '../../high_low/widgets/instrument_look_image.dart';
-import '../../high_low/widgets/mouth_frames.dart';
+import '../../high_low/widgets/speaking_pulse.dart';
 import '../models/loud_quiet_layout.dart';
 import '../state/loud_quiet_game_state.dart';
 import '../widgets/dial_needle.dart';
@@ -306,7 +306,15 @@ class _LoudQuietScreenState extends State<LoudQuietScreen> {
           layout.instrumentSize *
           LoudQuietLayout.scaleOf(instrument, layout.instrumentCount);
       final feet = layout.screen.height - layout.groundY;
-      final head = feet - box * instrument.floatFraction - box;
+      // The ART's top, not its box's: a wide instrument stands on the box's
+      // bottom, shorter than the box (Cooper, 2026-12-02). One height for
+      // every bubble, over the tallest — never each over its own.
+      final art =
+          box *
+          HighLowInstrument.looksForRound(
+            round.instruments,
+          )[side].heightFraction;
+      final head = feet - box * instrument.floatFraction - art;
       if (head < top) top = head;
     }
     final aboveBox = top - bubbleHit / 2;
@@ -561,11 +569,13 @@ class _LoudQuietScreenState extends State<LoudQuietScreen> {
     key: ValueKey(key),
     // Tap a character to hear the round again (card 195).
     onTap: () => _game.tapCharacter(piper: art == CharacterArt.piper),
-    child: CharacterSprite(
-      art: art,
-      pose: pose,
-      mouth: MouthFrame.closed,
-      height: height,
+    // The speaker's mouth follows her line's envelope, as on High vs Low.
+    child: SpeakingPulse.builder(
+      speaking: _game.speakingIsPiper == (art == CharacterArt.piper),
+      line: _game.speakingLine?.assetName,
+      generation: _game.speakingGeneration,
+      builder: (context, amplitude, mouth) =>
+          CharacterSprite(art: art, pose: pose, mouth: mouth, height: height),
     ),
   );
 

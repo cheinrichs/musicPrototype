@@ -543,6 +543,16 @@ class InstrumentLook {
 
   @override
   String toString() => region == null ? asset : '$asset@${region!.left}';
+
+  /// How much of its square box this look's art fills, top to bottom: a
+  /// region STANDS ON THE BOTTOM of its box at its own aspect
+  /// (`InstrumentLookImage`), so a wide one (the xylophone, 849x606) is
+  /// shorter than the box. 1 for a whole file, which fills it.
+  double get heightFraction {
+    final r = region;
+    if (r == null || r.height >= r.width) return 1;
+    return r.height / r.width;
+  }
 }
 
 /// A look's box in its sheet, in pixels, and the sheet's size.

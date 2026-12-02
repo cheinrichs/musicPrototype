@@ -18,7 +18,7 @@ import '../models/high_low_instrument.dart';
 import '../widgets/high_low_header.dart';
 import '../widgets/instrument_look_image.dart';
 import '../widgets/character_art.dart';
-import '../widgets/mouth_frames.dart';
+import '../widgets/speaking_pulse.dart';
 import '../widgets/retry_settle.dart';
 import 'ordering_game_state.dart';
 import 'ordering_layout.dart';
@@ -262,14 +262,20 @@ class _OrderingScreenState extends State<OrderingScreen> {
       top: feet.dy - h,
       height: h,
       child: Center(
-        child: CharacterSprite(
-          art: CharacterArt.clef,
-          // She celebrates when the round comes out right.
-          pose: _state.status == GameStatus.showingFeedback
-              ? CharacterPose.celebrating
-              : CharacterPose.speaking,
-          mouth: MouthFrame.closed,
-          height: h,
+        // Her mouth follows her line, as on High vs Low.
+        child: SpeakingPulse.builder(
+          speaking: _state.speakingLine != null,
+          line: _state.speakingLine?.assetName,
+          generation: _state.speakingGeneration,
+          builder: (context, amplitude, mouth) => CharacterSprite(
+            art: CharacterArt.clef,
+            // She celebrates when the round comes out right.
+            pose: _state.status == GameStatus.showingFeedback
+                ? CharacterPose.celebrating
+                : CharacterPose.speaking,
+            mouth: mouth,
+            height: h,
+          ),
         ),
       ),
     );

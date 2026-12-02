@@ -30,6 +30,10 @@ import 'package:ear_trainer/audio/spoken_line.dart';
 import 'package:ear_trainer/audio/sfx_type.dart';
 import 'package:ear_trainer/games/high_low/widgets/high_low_caption.dart';
 import 'package:ear_trainer/models/agency_stage.dart';
+import 'package:ear_trainer/models/pitch_direction.dart';
+import 'package:ear_trainer/models/concept_tier.dart';
+import 'package:ear_trainer/games/high_low/models/high_low_prompt.dart';
+import 'package:ear_trainer/games/high_low/models/high_low_instrument.dart';
 import 'package:ear_trainer/models/game_status.dart';
 import 'package:ear_trainer/models/round_order.dart';
 import 'package:ear_trainer/ui/components/answer_bubble.dart';
@@ -1318,6 +1322,60 @@ void main() {
       await tester.pump(const Duration(seconds: 10));
     });
 
+    testWidgets('BUBBLES SIT JUST ABOVE THE TALLEST INSTRUMENT\'S ART, level '
+        'with each other (Cooper, 2026-12-02: far too high over two squat '
+        'xylophones) — never each over its own instrument', (tester) async {
+      Future<(Rect, Rect, double)> round(
+        HighLowInstrument a,
+        HighLowInstrument b,
+      ) async {
+        tester.view.physicalSize = roomyViewport;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        final state = HighLowGameState(
+          totalPrompts: 3,
+          agencyStage: AgencyStage.explore,
+          generator: _Pair(a, b),
+        );
+        await tester.pumpWidget(
+          MaterialApp(home: HighLowScreen(gameState: state)),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        final b0 = tester.getRect(find.byKey(const ValueKey('bubble-0')));
+        final b1 = tester.getRect(find.byKey(const ValueKey('bubble-1')));
+        double artTop(int side, HighLowInstrument i) {
+          final box = tester.getRect(find.byKey(ValueKey('$side-${i.name}')));
+          return box.bottom -
+              box.height * i.looksFor(2)[side == 0 ? 0 : 1].heightFraction;
+        }
+
+        final tallest = [artTop(0, a), artTop(1, b)].reduce(min);
+        state.dispose();
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 10));
+        return (b0, b1, tallest);
+      }
+
+      final (x0, x1, xTop) = await round(
+        HighLowInstrument.xylophone,
+        HighLowInstrument.xylophone,
+      );
+      expect(x0.top, x1.top, reason: 'level');
+      expect(x0.bottom, closeTo(xTop, 0.5), reason: 'just above the art');
+      final (m0, m1, mTop) = await round(
+        HighLowInstrument.xylophone,
+        HighLowInstrument.violin,
+      );
+      expect(m0.top, m1.top, reason: 'level, tall beside short');
+      expect(m0.bottom, closeTo(mTop, 0.5), reason: 'over the tallest');
+      expect(
+        x0.top - m0.top,
+        greaterThan(30),
+        reason: 'two short ones bring the pair down',
+      );
+    });
+
     testWidgets('the bubbles (card 231): one over each instrument at EXACTLY '
         'the same height, a 60 pt touch square each, never touching', (
       tester,
@@ -2047,4 +2105,25 @@ class _LongVoiceAudio implements AudioController {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+/// Every round: [a] on the left, [b] on the right, a fifth apart.
+class _Pair extends PromptGenerator {
+  final HighLowInstrument a;
+  final HighLowInstrument b;
+  _Pair(this.a, this.b) : super(random: Random(1));
+
+  @override
+  HighLowPrompt generatePrompt({
+    required int promptNumber,
+    required ConceptTier tier,
+    required PitchDirection targetDirection,
+  }) => HighLowPrompt(
+    firstMidi: 72,
+    secondMidi: 79,
+    firstInstrument: a,
+    secondInstrument: b,
+    promptNumber: promptNumber,
+    targetDirection: targetDirection,
+  );
 }

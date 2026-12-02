@@ -188,6 +188,13 @@ class LoudQuietGameState extends ChangeNotifier {
   /// The line being spoken, or null.
   SpokenLine? get speakingLine => _speakingLine;
 
+  /// Who is speaking now: Piper (true), Clef (false), or nobody (null).
+  bool? get speakingIsPiper => _speakingLine?.isPiper;
+
+  /// Bumped at every line, so the mouth restarts on a new one.
+  int get speakingGeneration => _speakingGeneration;
+  int _speakingGeneration = 0;
+
   final List<LoudQuietRound> _rounds = [];
   int _index = 0;
   GameStatus _status = GameStatus.notStarted;
@@ -442,11 +449,18 @@ class LoudQuietGameState extends ChangeNotifier {
   SpokenLine get _signOffLine =>
       _index.isEven ? VoiceLine.lqPiperYouDidIt : VoiceLine.lqClefYouDidIt;
 
-  /// Plays [line] to its end, remembering it while it plays.
+  /// Plays [line] to its end, remembering it while it plays — which is
+  /// what moves the speaker's mouth (Cooper, 2026-12-02: no mouth moved
+  /// here; the screen never had a speaking state to read). Only the line
+  /// still current clears it, as High vs Low's (build 162).
   Future<void> _speak(SpokenLine line) async {
     _speakingLine = line;
+    final generation = ++_speakingGeneration;
+    notifyListeners();
     await _audio.playVoiceLineAndAwait(line);
-    if (_speakingLine == line) _speakingLine = null;
+    if (_disposed || generation != _speakingGeneration) return;
+    _speakingLine = null;
+    notifyListeners();
   }
 
   /// [line] first, THEN the round's sounds (rule 4).
