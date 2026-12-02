@@ -167,13 +167,11 @@ class GroveGameState extends ChangeNotifier {
       _status != GameStatus.completed;
 
   /// The adult's instruction (the child doesn't read). ≤ 30 characters.
-  /// ⚠️ Never "tune": that word belongs to card 235's cross-instrument game,
-  /// whose whole question is "is it the same tune?". Here they MATCH.
   String? get captionText {
     if (currentRound == null) return null;
     return switch (agencyStage) {
       AgencyStage.observe => 'Watch which cards light up.',
-      AgencyStage.explore => 'Do they match? Pop a bubble.',
+      AgencyStage.explore => 'Same tunes? Pop a bubble.',
       AgencyStage.decide => 'Finish the pair you heard.',
     };
   }
