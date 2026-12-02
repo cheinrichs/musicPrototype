@@ -197,32 +197,22 @@ void main() {
       expect(quiet.targetSide, 1 - quiet.loudSide);
     });
 
-    test('the dial reads up from zero below the quietest (card 208): the '
-        'quiet sound a short way, the tightest step\'s loud one past '
-        'halfway, the widest pair\'s all the way', () {
-      const top = 4.0; // DynamicLadder.standard.dialTopDb: T1, −12 + 16
-      expect(DynamicLadder.standard.dialTopDb, top);
-      expect(
-        LoudQuietRound.needlePositionDb(DynamicLadder.floorDb, topDb: top),
-        closeTo(2 / 18, 0.01),
+    test('the dial reads up from zero below the quietest (card 208), BY '
+        'RANK: in a pair the quiet one a short way and the loud one all the '
+        'way, at the TIGHTEST step too (Cooper, 2026-12-02: it stopped at '
+        'medium)', () {
+      final round = LoudQuietRound.generate(
+        ladder: DynamicLadder.standard,
+        step: 2, // T3, the 8 dB pair
+        asksLoud: true,
+        random: math.Random(1),
       );
+      expect(round.needlePositionOf(round.loudSide), 1);
       expect(
-        LoudQuietRound.needlePositionDb(
-          DynamicLadder.standard.loudDbAt(2),
-          topDb: top,
-        ),
-        // T3 (8 dB): loud at -4, 10/18 of the way.
-        closeTo(10 / 18, 0.01),
+        round.needlePositionOf(round.quietSide),
+        LoudQuietRound.quietPosition,
       );
-      expect(
-        LoudQuietRound.needlePositionDb(top, topDb: top),
-        closeTo(1, 1e-9),
-      );
-      expect(
-        LoudQuietRound.needlePosition(0.01),
-        0,
-        reason: 'never below rest',
-      );
+      expect(LoudQuietRound.quietPosition, greaterThan(0), reason: 'off rest');
     });
   });
 
@@ -251,18 +241,12 @@ void main() {
         final round = game.currentRound!;
         await tester.pump();
         final first = game.needleSwing!;
-        expect(
-          first.position,
-          LoudQuietRound.needlePosition(round.gainOf(0), topDb: _top),
-        );
+        expect(first.position, round.needlePositionOf(0));
         expect(first.length, _RecordingAudio.length);
         await tester.pump(LoudQuietGameState.noteGap);
         final second = game.needleSwing!;
         expect(second.serial, greaterThan(first.serial));
-        expect(
-          second.position,
-          LoudQuietRound.needlePosition(round.gainOf(1), topDb: _top),
-        );
+        expect(second.position, round.needlePositionOf(1));
         expect(game.dialLocked, isFalse);
         await _playThrough(tester);
         game.dispose();
@@ -317,10 +301,7 @@ void main() {
       );
       expect(
         game.needleSwing!.position,
-        LoudQuietRound.needlePosition(
-          round.gainOf(round.targetSide),
-          topDb: _top,
-        ),
+        round.needlePositionOf(round.targetSide),
       );
       expect(game.currentPromptIndex, 0);
       await tester.pump(LoudQuietGameState.celebration);
@@ -895,5 +876,3 @@ void main() {
     }
   });
 }
-
-final _top = DynamicLadder.standard.dialTopDb;

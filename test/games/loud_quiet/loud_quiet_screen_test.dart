@@ -180,15 +180,7 @@ void main() {
     await frames(tester, 300);
     expect(
       needleDegrees(tester),
-      closeTo(
-        LoudQuietLayout.needleDegrees(
-          LoudQuietRound.needlePosition(
-            game.currentRound!.quietGain,
-            topDb: game.ladder.dialTopDb,
-          ),
-        ),
-        6,
-      ),
+      closeTo(LoudQuietLayout.needleDegrees(LoudQuietRound.quietPosition), 6),
       reason: 'now at the quiet sound\'s level',
     );
     await finish(tester);

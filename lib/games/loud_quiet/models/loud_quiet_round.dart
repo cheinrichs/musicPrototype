@@ -141,22 +141,47 @@ class LoudQuietRound {
 
   HighLowInstrument instrumentOf(int side) => instruments[side];
 
-  /// Where the dial's zero sits, in dB below full: under the quietest sound
-  /// it shows ([DynamicLadder.floorDb], −12 dB), so even the quietest is a
-  /// short movement up from rest and the loudest is the longest (card 208 —
-  /// loudness is a magnitude, not a polarity).
-  static const double dialFloorDb = -14;
+  /// ⚠️ THE DIAL READS THE ROUND, NOT DECIBELS (Cooper, 2026-12-02,
+  /// restoring card 208). Where the needle points for [side]: by its RANK in
+  /// this round, never by its absolute level.
+  ///
+  /// - Two sounds: the quieter a short way ([quietPosition]), the louder ALL
+  ///   THE WAY to the loud end. Medium is not a reading in a pair, whatever
+  ///   the two actually play at.
+  /// - Three sounds: quiet, [mediumPosition], loud — the first point at
+  ///   which medium means anything.
+  ///
+  /// Cooper: "if the dial is only comparing 2 instruments we're comparing
+  /// between quiet and loud and the dial should reflect that, regardless of
+  /// if the instrument is actually playing medium loud at those games."
+  /// Card 208 already said it: rest at zero below the quietest, "the
+  /// shortest movement to reach quiet and the longest movement is for the
+  /// loudest". An absolute-dB dial (scaled to T1's +4 dB) broke that once
+  /// tiers reached the game (build 170): at T3 the loud one, 8 dB above the
+  /// quiet, stopped mid-dial. Do NOT "fix" this back to absolute dB.
+  ///
+  /// WHY: the dial teaches the RELATIONSHIP, not sound pressure — a child
+  /// has no reference for an absolute level, only "louder than that one".
+  /// And it still tells the truth (card 212, control of error): the truth
+  /// about the comparison this round makes. A child who picked the loud one
+  /// rightly and watched the needle stop at medium was being muddled by the
+  /// apparatus that exists to confirm them.
+  double needlePositionOf(int side) {
+    final louder = [
+      for (var s = 0; s < sideCount; s++)
+        if (levelsDb[s] > levelsDb[side]) s,
+    ].length;
+    if (louder == 0) return 1;
+    if (louder == sideCount - 1) return quietPosition;
+    return mediumPosition;
+  }
 
-  /// Where the needle points for a sound at [gain]: 0 at rest (the dial's
-  /// zero, below the quiet end), 1 at [topDb] — the loudest the ladder
-  /// plays ([DynamicLadder.dialTopDb]; full if omitted) — in decibels
-  /// between.
-  static double needlePosition(double gain, {double topDb = 0}) =>
-      needlePositionDb(20 * math.log(gain) / math.ln10, topDb: topDb);
+  /// The quiet sound's needle position: a short way up from rest, mid-quiet
+  /// zone (−65°; the face's zone boundaries are at about ±30°).
+  static const double quietPosition = 20 / 140;
 
-  /// [needlePosition] for a level in dB.
-  static double needlePositionDb(double db, {double topDb = 0}) =>
-      ((db - dialFloorDb) / (topDb - dialFloorDb)).clamp(0.0, 1.0);
+  /// The middle sound's, in a three-sound round: mid-scale (0°).
+  static const double mediumPosition = 85 / 140;
 
   /// A round at [step] of [ladder], asking about the loud pole if
   /// [asksLoud]: as many sounds as the step compares, the target the step's

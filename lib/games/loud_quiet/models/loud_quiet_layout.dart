@@ -130,9 +130,10 @@ class LoudQuietLayout {
   /// nearly flat at the bottom of the quiet end of the arc, so the quietest
   /// sound is the shortest movement and the loudest the longest. Measured
   /// on the renders, the face's zone boundaries sit about ±30° from
-  /// vertical, so −85° is under the quiet zone, a wide round's quiet sound
-  /// (−65°) lands mid-quiet, a narrow one's (−5°) mid-scale, loud (+55°) in
-  /// the loud zone. The art points straight up at 0°, so this is a
+  /// vertical, so −85° is under the quiet zone; a round's quietest sound
+  /// lands mid-quiet (−65°), a three-sound round's middle one mid-scale
+  /// (0°), its loudest in the loud zone (+55°) — by rank, never by dB
+  /// (`LoudQuietRound.needlePositionOf`). The art points straight up at 0°, so this is a
   /// start-angle offset; the pivot is unchanged. To set by eye on a device.
   static const double restDegrees = -85;
 

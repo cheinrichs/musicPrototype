@@ -366,23 +366,33 @@ void main() {
       );
     });
 
-    test('the dial reaches its loud end at the widest PAIR, now loud may '
-        'sound above full; three-instrument tops land there too', () {
-      expect(ladder.dialTopDb, 4, reason: 'T1: −12 + 16');
-      expect(LoudQuietRound.needlePositionDb(4, topDb: ladder.dialTopDb), 1);
-      expect(
-        LoudQuietRound.needlePositionDb(
-          ladder.loudDbAt(3),
-          topDb: ladder.dialTopDb,
-        ),
-        1,
-        reason: 'T4 at +7',
-      );
-      expect(
-        LoudQuietRound.needlePositionDb(0, topDb: ladder.dialTopDb),
-        lessThan(1),
-        reason: "T2's loud is below T1's on the dial",
-      );
+    test('THE TIER NEVER MOVES WHERE THE NEEDLE LANDS (Cooper, 2026-12-02, '
+        'card 208): at every step the loudest reaches the loud end, the '
+        'quietest the quiet position, and only a three-sound round has a '
+        'medium', () {
+      for (var step = 0; step < ladder.length; step++) {
+        for (var seed = 0; seed < 20; seed++) {
+          final round = LoudQuietRound.generate(
+            ladder: ladder,
+            step: step,
+            asksLoud: seed.isEven,
+            random: math.Random(seed),
+          );
+          final positions = [
+            for (var s = 0; s < round.sideCount; s++) round.needlePositionOf(s),
+          ];
+          expect(round.needlePositionOf(round.loudSide), 1, reason: 'T$step');
+          expect(
+            round.needlePositionOf(round.quietSide),
+            LoudQuietRound.quietPosition,
+          );
+          expect(
+            positions.where((p) => p == LoudQuietRound.mediumPosition),
+            hasLength(round.sideCount == 3 ? 1 : 0),
+            reason: 'T${step + 1}: medium only with three',
+          );
+        }
+      }
     });
   });
 

@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ear_trainer/games/loud_quiet/models/loud_quiet_layout.dart';
-import 'package:ear_trainer/games/loud_quiet/models/dynamic_ladder.dart';
 import 'package:ear_trainer/games/loud_quiet/models/loud_quiet_round.dart';
 import 'package:ear_trainer/games/loud_quiet/widgets/dial_needle.dart';
 
@@ -9,9 +8,7 @@ import 'package:ear_trainer/games/loud_quiet/widgets/dial_needle.dart';
 void main() {
   const rest = LoudQuietLayout.restDegrees;
   final loud = LoudQuietLayout.needleDegrees(1);
-  final quiet = LoudQuietLayout.needleDegrees(
-    LoudQuietRound.needlePositionDb(DynamicLadder.floorDb),
-  );
+  final quiet = LoudQuietLayout.needleDegrees(LoudQuietRound.quietPosition);
   const length = Duration(milliseconds: 1700);
 
   double at(int ms, {double start = rest, double? target, Duration? of}) =>
@@ -30,11 +27,9 @@ void main() {
 
   test('each sound lands in its zone of the face — measured on the renders, '
       'the zone boundaries sit about 30° either side of straight up', () {
-    final narrowQuiet = LoudQuietLayout.needleDegrees(
-      LoudQuietRound.needlePositionDb(-6),
-    );
-    expect(quiet, lessThan(-30 - 10), reason: 'wide quiet: the quiet zone');
-    expect(narrowQuiet, inInclusiveRange(-30 + 10, 30 - 10), reason: 'middle');
+    final medium = LoudQuietLayout.needleDegrees(LoudQuietRound.mediumPosition);
+    expect(quiet, lessThan(-30 - 10), reason: 'quiet: the quiet zone');
+    expect(medium, inInclusiveRange(-30 + 10, 30 - 10), reason: 'middle');
     expect(loud, greaterThan(30 + 10), reason: 'loud: the loud zone');
   });
 

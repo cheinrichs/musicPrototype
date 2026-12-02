@@ -431,22 +431,6 @@ class DynamicLadder {
     headroomDb: headroomDb ?? this.headroomDb,
   );
 
-  /// The dial's loud end, in dB: the loudest TWO-instrument step's loud
-  /// level, never below full. Loud may now sound above full, and the dial
-  /// is a magnitude (card 208: a narrower gap swings less far), so its end
-  /// has to move up with it — to the widest pair, so the extreme pair still
-  /// swings right out to the loud end. A three-instrument round's loudest
-  /// sits higher still (the extra instrument's offset) and lands there too.
-  /// Scaled to T4's top instead, the extreme pair only just reached the
-  /// loud zone.
-  double get dialTopDb {
-    var top = 0.0;
-    for (var i = 0; i < length; i++) {
-      if (instrumentCountAt(i) == 2 && loudDbAt(i) > top) top = loudDbAt(i);
-    }
-    return top;
-  }
-
   /// Sets the gap step [index] plays for its instrument count: the
   /// two-instrument gap, or the three-instrument one.
   DynamicLadder withGapAt(int index, double db) {
