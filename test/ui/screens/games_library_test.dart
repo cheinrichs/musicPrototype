@@ -54,6 +54,11 @@ void main() {
     ]) {
       expect(tile(id), findsOneWidget, reason: id);
     }
+    // ONE tile per skill, named for the skill (2026-12-01): the Matching
+    // Grove is where Same or Different is played, never a tile of its own.
+    expect(tile('matching_grove'), findsNothing);
+    expect(find.text('Matching Grove'), findsNothing);
+    expect(find.text('Same or Different'), findsOneWidget);
   });
 
   testWidgets("a child sees High vs Low only; locked games are HIDDEN, not "

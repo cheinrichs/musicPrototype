@@ -487,7 +487,7 @@ class _LevelGateState extends State<_LevelGate> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Matching Grove (silent)', style: AppTypography.heading2),
+              Text('Same or Different (silent)', style: AppTypography.heading2),
               const SizedBox(height: AppSpacing.md),
               // The tier: which kind of difference the "different" pairs
               // have (MATCHING_GROVE_SPEC.md §13).

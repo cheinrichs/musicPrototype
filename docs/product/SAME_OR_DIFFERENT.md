@@ -1,5 +1,14 @@
 # Same or Different (the Matching Grove): reconciliation notes
 
+## ⚠️ The name (Cooper, 2026-12-01): "Same or Different", never "Matching Grove"
+
+Every game is named for the SKILL, never the place: High vs Low is played at the pitch
+tree, Loud or Quiet at the dial, Same or Different in the Matching Grove. The Grove is the
+environment; "Matching Grove" appears in design docs only, never in the menu. The Games
+library has ONE tile, `same_different`, with its card art, opening the Grove
+(`AppRoutes.sameDifferent` -> `GroveScreen`). The 2026-04 Same or Different
+(`lib/games/same_different/`) is no longer routed; its removal waits on Cooper.
+
 ## ⚠️ What is built (2026-11-29): a SILENT play-test, T1 and T2
 
 Cooper: "play the matching meadow game without the voice lines and that may

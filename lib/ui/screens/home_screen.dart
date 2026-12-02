@@ -145,16 +145,10 @@ class HomeScreen extends StatelessWidget {
       color: AppColors.lowerButton,
       route: AppRoutes.chordId,
     ),
-    // Cooper's silent play-test (2026-11-29). Shown on the adult profile
-    // only: a child's library hides it until met in the Journey, and the
-    // Journey does not deal it.
-    (
-      id: 'matching_grove',
-      title: 'Matching Grove',
-      icon: Icons.forest_rounded,
-      color: AppColors.correct,
-      route: AppRoutes.matchingGrove,
-    ),
+    // The rebuilt game, played in the Matching Grove (2026-12-01: one tile,
+    // named for the skill, with its own card art). Cooper's silent play-test:
+    // a child's library hides it until met in the Journey, and the Journey
+    // does not deal it yet.
     (
       id: 'same_different',
       title: 'Same or Different',

@@ -9,6 +9,8 @@ import 'package:ear_trainer/games/matching_grove/screens/grove_screen.dart';
 import 'package:ear_trainer/games/matching_grove/state/grove_game_state.dart';
 import 'package:ear_trainer/models/agency_stage.dart';
 import 'package:ear_trainer/app/art_registry.dart';
+import 'package:ear_trainer/app/router.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -156,6 +158,14 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     expect(tester.takeException(), isNull);
     await finish(tester);
+  });
+
+  test('THE SAME OR DIFFERENT ROUTE OPENS THE GROVE: one game, one route '
+      '(2026-12-01); no /matching-grove of its own', () {
+    final routes = appRouter.configuration.routes.whereType<GoRoute>();
+    final paths = [for (final r in routes) r.path];
+    expect(paths, contains(AppRoutes.sameDifferent));
+    expect(paths, isNot(contains('/matching-grove')));
   });
 
   testWidgets('the level picker starts the chosen tier at the chosen level', (
