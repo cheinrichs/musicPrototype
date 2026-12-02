@@ -128,6 +128,11 @@ class DevSetupOverlay extends StatelessWidget {
                                     .isReachableAt(i, devSettings.agencyStage),
                                 selected: devSettings.loudQuietStep,
                                 onSelected: devSettings.setLoudQuietStep,
+                                // Narrow and dense, so eight one-digit
+                                // steps (T7–T8 since 2026-12-02) keep to one
+                                // line on an SE.
+                                titleWidth: 40,
+                                dense: true,
                               )
                             : _SettingRow<ConceptTier>(
                                 title: 'Tier',
@@ -545,7 +550,11 @@ class _SettingRow<T> extends StatelessWidget {
     required this.onSelected,
     this.isEnabled,
     this.titleWidth = 56,
+    this.dense = false,
   });
+
+  /// No padding around each chip's label: for one-character labels.
+  final bool dense;
 
   @override
   Widget build(BuildContext context) {
@@ -566,9 +575,9 @@ class _SettingRow<T> extends StatelessWidget {
                 ChoiceChip(
                   label: Text(labelOf(value)),
                   labelStyle: const TextStyle(fontSize: 12),
-                  labelPadding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.xs,
-                  ),
+                  labelPadding: dense
+                      ? EdgeInsets.zero
+                      : const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
                   visualDensity: VisualDensity.compact,
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   // The fill already marks the selection; the checkmark's

@@ -26,6 +26,8 @@ abstract final class GameLevels {
   /// is this one number once that layout lands.
   static int ceilingOf(String gameId) => switch (gameId) {
     highLow => 3,
+    // ⚠️ T6, though the ladder has T7–T8 (6 dB, 2026-12-02): those play on
+    // the dev gate only until Cooper judges them on a device. Then 7.
     loudQuiet => 5,
     _ => 0,
   };

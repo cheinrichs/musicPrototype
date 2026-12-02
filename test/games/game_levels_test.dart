@@ -7,13 +7,12 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   playableCeilingTests();
   test('High vs Low is capped at T4 until the three-note layout exists '
-      '(Cooper, 2026-11-22); Loud or Quiet reaches its whole ladder', () {
+      '(Cooper, 2026-11-22); Loud or Quiet at T6 until Cooper has judged '
+      'T7–T8 on a device (2026-12-02)', () {
     expect(GameLevels.ceilingOf(GameLevels.highLow), ConceptTier.t4.index);
     expect(GameLevels.clamp(GameLevels.highLow, 6), ConceptTier.t4.index);
-    expect(
-      GameLevels.ceilingOf(GameLevels.loudQuiet),
-      DynamicLadder.standard.length - 1,
-    );
+    expect(GameLevels.ceilingOf(GameLevels.loudQuiet), 5);
+    expect(DynamicLadder.standard.length, 8, reason: 'T7–T8 exist, for him');
     expect(GameLevels.clamp(GameLevels.loudQuiet, -2), 0);
   });
 

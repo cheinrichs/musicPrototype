@@ -221,6 +221,11 @@ class DynamicLadder {
       DynamicDistance('extreme', 'Extreme', 16),
       DynamicDistance('moderate', 'Moderate', 12),
       DynamicDistance('subtle', 'Subtle', 8),
+      // 2026-12-02: Delaney finds T6 (8 dB) easy. 6 dB is the next rung down
+      // and the last Cooper could hear at all (13 Nov: 6 "very tricky", 4
+      // "indistinguishable"). ⚠️ For his ear on a device in a noisy room;
+      // children are capped at T6 (`GameLevels.ceilingOf`) until he says.
+      DynamicDistance('fine', 'Fine', 6),
     ],
     steps: [
       DynamicStep('extreme', 2), // T1
@@ -229,6 +234,8 @@ class DynamicLadder {
       DynamicStep('extreme', 3), // T4 — distance relaxes as the third arrives
       DynamicStep('moderate', 3), // T5
       DynamicStep('subtle', 3), // T6
+      DynamicStep('fine', 2), // T7 — the finer gap arrives with two
+      DynamicStep('fine', 3), // T8 — then the third, at that gap
     ],
   );
 

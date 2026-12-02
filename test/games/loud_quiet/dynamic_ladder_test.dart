@@ -14,8 +14,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   const ladder = DynamicLadder.standard;
 
-  test('six tiers, zigzag ordered: the third instrument arrives at EXTREME '
-      'distance, never at the hardest one', () {
+  test('eight tiers, zigzag ordered: the third instrument FIRST arrives at '
+      'EXTREME distance, never at the hardest one', () {
     expect(
       [
         for (var i = 0; i < ladder.length; i++)
@@ -28,23 +28,29 @@ void main() {
         ('extreme', 3),
         ('moderate', 3),
         ('subtle', 3),
+        ('fine', 2),
+        ('fine', 3),
       ],
     );
-    // Recalibrated to Cooper's ear as the CEILING (2026-11-13): 8 is the
-    // hardest rung — he found 4 indistinguishable and 6 "very tricky".
-    expect(ladder.distances.map((d) => d.gapDb), [16, 12, 8]);
+    // Recalibrated to Cooper's ear as the CEILING (2026-11-13): he found 4
+    // indistinguishable and 6 "very tricky". 6 joined 2026-12-02 for a
+    // child who finds 8 easy, for his ear on a device before any child.
+    expect(ladder.distances.map((d) => d.gapDb), [16, 12, 8, 6]);
   });
 
-  test('one new demand per step: each step makes exactly one thing harder, '
-      'or adds an instrument while relaxing the distance', () {
+  test('one new demand per step: each step makes exactly one thing harder '
+      '— the gap or the instrument count, never both; the FIRST arrival of '
+      'three is at the widest gap; adding an instrument never narrows it', () {
+    var seenThree = false;
     for (var i = 1; i < ladder.length; i++) {
       final countUp =
           ladder.instrumentCountAt(i) > ladder.instrumentCountAt(i - 1);
       final narrower = ladder.gapDbAt(i) < ladder.gapDbAt(i - 1);
       expect(countUp != narrower, isTrue, reason: ladder.labelAt(i));
-      if (countUp) {
+      if (countUp && !seenThree) {
         expect(ladder.gapDbAt(i), ladder.distances.first.gapDb);
       }
+      if (ladder.instrumentCountAt(i) == 3) seenThree = true;
     }
   });
 
@@ -127,7 +133,7 @@ void main() {
       expect([
         for (var i = 0; i < 6; i++) ladder.isCompressedAt(i),
       ], everyElement(isFalse));
-      expect(ladder.playedGapsLabel(), '16 · 12 · 8 · 16 · 12 · 8');
+      expect(ladder.playedGapsLabel(), '16 · 12 · 8 · 16 · 12 · 8 · 6 · 6');
       expect(
         [for (var i = 0; i < 6; i++) ladder.loudDbAt(i)],
         [4, 0, -4, 7, 3, -1],
@@ -141,7 +147,7 @@ void main() {
       expect(tuned.isCompressedAt(4), isFalse);
       expect(tuned.gapDbAt(1), 12, reason: 'its two-instrument twin');
       expect(ladder.withGapAt(3, 11).playedGapDbAt(3), 11);
-      expect(tuned.playedGapsLabel(), '16 · 12 · 8 · 16 · 5 · 8');
+      expect(tuned.playedGapsLabel(), '16 · 12 · 8 · 16 · 5 · 8 · 6 · 6');
     });
 
     test('the child picks the loudest or the quietest — never odd-one-out', () {
@@ -238,11 +244,11 @@ void main() {
     );
     expect(three.length, 3);
     expect(three[9].distanceId, 'subtle');
-    final seven = DynamicLadder(
+    final longer = DynamicLadder(
       distances: [...ladder.distances, const DynamicDistance('faint', 'F', 2)],
       steps: [...ladder.steps, const DynamicStep('faint', 2)],
     );
-    expect(seven.loudDbAt(6), DynamicLadder.floorDb + 2);
+    expect(longer.loudDbAt(ladder.length), DynamicLadder.floorDb + 2);
   });
 
   test('a tuned figure stays within the narrowest and the widest, and never '
@@ -275,7 +281,7 @@ void main() {
       final lifted = ladder.withLift(4);
       expect(lifted.maxGapDbFor(2), 20);
       expect(lifted.maxGapDbFor(3), 17);
-      expect(lifted.playedGapsLabel(), '16 · 12 · 8 · 16 · 12 · 8');
+      expect(lifted.playedGapsLabel(), '16 · 12 · 8 · 16 · 12 · 8 · 6 · 6');
       expect(lifted.eligibleAt(0), [
         HighLowInstrument.flute,
         HighLowInstrument.oboe,
@@ -286,7 +292,7 @@ void main() {
         HighLowInstrument.oboe,
       ]);
       final top = ladder.withLift(6);
-      expect(top.playedGapsLabel(), '16 · 12 · 8 · 16→15 · 12 · 8');
+      expect(top.playedGapsLabel(), '16 · 12 · 8 · 16→15 · 12 · 8 · 6 · 6');
       expect(top.isCompressedAt(3), isTrue);
       expect(top.eligibleAt(3), [HighLowInstrument.oboe]);
     });
@@ -310,7 +316,7 @@ void main() {
         'level — guitar and piano sit out the widest, not every tier', () {
       expect(
         [for (var s = 0; s < ladder.length; s++) ladder.eligibleAt(s).length],
-        [6, 10, 10, 4, 8, 10],
+        [6, 10, 10, 4, 8, 10, 10, 10],
         reason:
             'the pool size the report gives Cooper, per tier (the '
             'electric guitar, +1.0 dB of room, joined T2, T3 and T6 when it '
