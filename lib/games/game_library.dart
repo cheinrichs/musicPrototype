@@ -27,5 +27,20 @@ abstract final class GameLibrary {
     String gameId, {
     required bool gated,
     required Set<String> metInJourney,
-  }) => !gated || defaults.contains(gameId) || unlock(gameId, metInJourney);
+  }) =>
+      rebuilt.contains(gameId) &&
+      (!gated || defaults.contains(gameId) || unlock(gameId, metInJourney));
+
+  /// The games whose gameplay has been redone, the only ones with a tile on
+  /// ANY profile, the adult's included. Cooper, 2026-12-04: "we don't need
+  /// placeholder icons for games that don't have updated gameplay yet." The
+  /// old prototypes (Scale Direction, Match the Note, Intervals, Which
+  /// Instrument?, Same Beat?, Name That Note) keep their routes and code;
+  /// a game joins this set when it is rebuilt, with its painted tile.
+  static const Set<String> rebuilt = {
+    'high_low',
+    'loud_quiet',
+    'bright_dark',
+    'same_different',
+  };
 }

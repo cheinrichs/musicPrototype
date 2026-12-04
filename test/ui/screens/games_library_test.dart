@@ -43,17 +43,24 @@ void main() {
 
   Finder tile(String id) => find.byKey(ValueKey('game-$id'));
 
-  testWidgets('the adult profile sees every game, as the dev door', (
+  testWidgets('the adult profile sees every REBUILT game, as the dev door; '
+      'no old prototype gets a placeholder tile (Cooper, 2026-12-04)', (
     tester,
   ) async {
     await mount(tester, adult: true);
+    for (final id in GameLibrary.rebuilt) {
+      expect(tile(id), findsOneWidget, reason: id);
+      expect(Art.has('game.$id'), isTrue, reason: '$id has painted art');
+    }
     for (final id in [
-      'high_low',
-      'loud_quiet',
-      'same_different',
+      'scale_direction',
+      'match_note',
+      'interval_id',
+      'timbre_id',
+      'rhythm_id',
       'pitch_name',
     ]) {
-      expect(tile(id), findsOneWidget, reason: id);
+      expect(tile(id), findsNothing, reason: id);
     }
     // ONE tile per skill, named for the skill (2026-12-01): the Matching
     // Grove is where Same or Different is played, never a tile of its own.
@@ -109,7 +116,7 @@ void main() {
     addTearDown(() => GameLibrary.unlock = original);
     GameLibrary.unlock = (_, _) => true;
     expect(
-      GameLibrary.available('chord_id', gated: true, metInJourney: const {}),
+      GameLibrary.available('bright_dark', gated: true, metInJourney: const {}),
       isTrue,
     );
   });
