@@ -599,8 +599,10 @@ void main() {
         expect(onScreen, hasLength(1), reason: 'one character, never two');
         final asker = onScreen.single;
         expect(asker.center.dx, lessThan(roomyViewport.width * 0.25));
-        expect(asker.bottom, greaterThan(roomyViewport.height * 0.9));
-        expect(asker.height, greaterThan(roomyViewport.height * 0.4));
+        // Clef stands a little up the screen and smaller, further back
+        // (Cooper, 2026-12-04); Piper at the bottom.
+        expect(asker.bottom, greaterThan(roomyViewport.height * 0.8));
+        expect(asker.height, greaterThan(roomyViewport.height * 0.3));
       });
     }
 
@@ -1890,7 +1892,7 @@ void main() {
           // Explore and Decide both stand at the bottom of the screen, in
           // Piper's place or off its left edge (card 222).
           expect(
-            samples.every((o) => o.dy > roomyViewport.height * 0.9),
+            samples.every((o) => o.dy > roomyViewport.height * 0.8),
             isTrue,
             reason: '$name was sampled away from where they stand',
           );

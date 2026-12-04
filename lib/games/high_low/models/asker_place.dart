@@ -11,10 +11,13 @@ import 'scene_layout.dart';
 /// question. Piper asks for the low (quiet) one, Clef for the high (loud)
 /// one. Observe and ordering keep both.
 ///
-/// Piper's place is Piper's own, unchanged. Clef stands in the same place,
-/// on the same centre line, as large as that place lets her be: no taller
-/// than Piper, no wider than Piper at her widest, and clear of the top bar.
-/// Nothing else on screen moves when they swap (no reflow).
+/// Piper's place is Piper's own, unchanged. Clef stands on the same centre
+/// line, [clefScale] of the size that place would let her be (no taller
+/// than Piper, no wider than Piper at her widest, clear of the top bar),
+/// and [clefLift] of the screen up from its bottom, so she reads as a
+/// little further back in the scene (Cooper on device, 2026-12-04: "a
+/// little smaller and moved up the screen... maybe 75%"). Nothing else on
+/// screen moves when they swap (no reflow).
 class AskerPlace {
   /// Clef's height in Piper's place.
   final double clefHeight;
@@ -37,14 +40,16 @@ class AskerPlace {
     final piperFrame = _frameWidth(CharacterArt.piper, piperHeight);
     final piperWidest = widestPose(CharacterArt.piper, piperHeight);
     final centreX = piperLeftInset + piperFrame / 2;
-    final feetY = screen.height;
+    final feetY = screen.height * (1 - clefLift);
     const grown = 1 + SceneLayout.maxCharacterGrowth;
     final room = feetY - insets.top - SceneLayout.topBarClearance;
-    final height = [
-      piperHeight,
-      piperWidest / widestPose(CharacterArt.clef, 1),
-      room / grown,
-    ].reduce(math.min);
+    final height =
+        clefScale *
+        [
+          piperHeight,
+          piperWidest / widestPose(CharacterArt.clef, 1),
+          room / grown,
+        ].reduce(math.min);
     final widest = math.max(piperWidest, widestPose(CharacterArt.clef, height));
     return AskerPlace._(
       height,
@@ -52,6 +57,11 @@ class AskerPlace {
       centreX + widest * grown,
     );
   }
+
+  /// Clef's size against the largest Piper's place allows, and how far up
+  /// the screen her feet sit, as a share of its height.
+  static const double clefScale = 0.75;
+  static const double clefLift = 0.12;
 
   /// How long the swap takes: the one leaving slides off to the left in the
   /// first half, the one arriving slides in from there in the second, so
