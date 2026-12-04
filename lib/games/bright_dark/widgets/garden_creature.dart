@@ -66,7 +66,14 @@ class CreatureSheet {
       1289,
       1770,
     ], restFoot: 528),
-    'flower_bloom': CreatureSheet('flower_bloom', [440, 859, 1280, 1704]),
+    // Its stem's foot is row 581 in every frame (the tulip floated above
+    // the grass when the frame's bottom stood on it).
+    'flower_bloom': CreatureSheet('flower_bloom', [
+      440,
+      859,
+      1280,
+      1704,
+    ], restFoot: 581),
   };
 }
 

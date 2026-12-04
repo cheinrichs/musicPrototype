@@ -48,21 +48,31 @@ class BrightDarkLayout {
   ];
 
   /// Where each garden's creatures stand (their feet), and how tall.
+  ///
+  /// Placed against Cooper's reference mockup (2026-12-04): "the owl, night
+  /// blooming flower, bluebird all belong on branches. the turtle and bunny
+  /// on stones. the tulip ... where the bunny is incorrectly right now in
+  /// front of the front stump." Measured on bg_two_gardens with a grid.
+  /// The branches sit near the painting's edges, which an SE crops, so
+  /// [creatureRect] slides a creature in from the screen's edge rather than
+  /// cut it off.
   static const creatures = <String, GardenSpot>{
-    // Each on a painted surface it could stand or perch on (Cooper on
-    // device, 2026-12-04: the owl, turtle, bunny and bird were all off),
-    // inside fx 0.09–0.91, what an SE's narrower screen keeps of the
-    // painting, and clear of the portal (fx 0.35–0.65).
-    // The owl on the mossy rock right of the waterfall.
-    'owl': GardenSpot(0.318, 0.462, 0.06),
-    // The turtle on the big rock at the water's left edge, not the portal.
-    'turtle': GardenSpot(0.098, 0.668, 0.07),
-    'bellflower_bloom': GardenSpot(0.13, 0.49, 0.06),
-    // The bluebird perched on the branch under the top row's Skip.
-    'bluebird': GardenSpot(0.845, 0.208, 0.06),
-    // The rabbit sitting on the grass in front of the front stump.
-    'rabbit': GardenSpot(0.700, 0.880, 0.09),
-    'flower_bloom': GardenSpot(0.670, 0.56, 0.07),
+    // On the left tree's low branch, where it thins (its top edge ~0.28).
+    'owl': GardenSpot(0.105, 0.283, 0.055),
+    // HANGS from the twig at the branch's tip: its stem top (row 140 of
+    // 724 in every frame) at (0.143, 0.266). Feet = stem top + the frame's
+    // height below row 140: 0.266 + 0.05 × 1.4 × (3000/1378) × (584/724).
+    // Change fw and this fy must be worked out again.
+    'bellflower_bloom': GardenSpot(0.143, 0.389, 0.05),
+    // On the big mossy rock at the water's left edge (its top ~0.65).
+    'turtle': GardenSpot(0.105, 0.66, 0.07),
+    // On the right tree's branch (its top ~0.19), between the caption
+    // plate's right end and the Skip.
+    'bluebird': GardenSpot(0.88, 0.195, 0.05),
+    // On the grey rock right of the stumps (its top ~0.45).
+    'rabbit': GardenSpot(0.882, 0.455, 0.075),
+    // In the grass in front of the front stump, the bunny's old place.
+    'flower_bloom': GardenSpot(0.69, 0.83, 0.08),
   };
 
   static const darkCreatures = ['owl', 'turtle', 'bellflower_bloom'];
@@ -183,6 +193,16 @@ class BrightDarkLayout {
     final h = s.fw * imageRect.width * 1.4;
     final w = h * frameAspect;
     final feet = at(s.fx, s.fy);
-    return Rect.fromLTWH(feet.dx - w / 2, feet.dy - h * (1 - belowFeet), w, h);
+    final r = Rect.fromLTWH(
+      feet.dx - w / 2,
+      feet.dy - h * (1 - belowFeet),
+      w,
+      h,
+    );
+    // Slid in from an edge the screen crops (the SE keeps only fx
+    // 0.09–0.91 of the painting), never cut off by it.
+    if (r.left < 0) return r.translate(-r.left, 0);
+    if (r.right > screen.width) return r.translate(screen.width - r.right, 0);
+    return r;
   }
 }
