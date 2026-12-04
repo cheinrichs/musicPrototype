@@ -19,8 +19,11 @@ void main() {
         expect(l.cardWidth, greaterThanOrEqualTo(GroveLayout.minTouchTarget));
       });
 
-      test('the two stumps sit between Piper and Clef, never under them', () {
-        final piperRight = l.piperCentreX + l.piperWidth / 2;
+      test('the two stumps sit between Piper and Clef, never under them '
+          '(Piper\'s 25% growth, 2026-12-04, may reach only into her widest '
+          'pose\'s empty canvas: the outer fifth of her box)', () {
+        final piperRight =
+            l.piperCentreX + l.piperWidth / 2 - l.piperWidth * 0.2;
         final clefLeft = l.clefCentreX - l.clefWidth / 2;
         expect(l.stumpRect(0).left, greaterThanOrEqualTo(piperRight));
         expect(l.stumpRect(1).right, lessThanOrEqualTo(clefLeft));

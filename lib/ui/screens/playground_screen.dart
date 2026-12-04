@@ -285,41 +285,45 @@ class _InstrumentCharacterState extends State<_InstrumentCharacter>
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: _handleTap,
-      child: ScaleTransition(
-        scale: _pressScale,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Deliberately no fixed-width box here — [_buildArt] is sized
-            // by height alone so each instrument's own aspect ratio comes
-            // through (see the class doc); a Stack (unlike a SizedBox)
-            // reports its non-positioned child's natural size, so the
-            // drifting-notes overlay doesn't force a square footprint.
-            Stack(
-              clipBehavior: Clip.none,
-              alignment: Alignment.center,
-              children: [
-                GlowWiggleCharacter(
-                  size: widget.size,
-                  isActive: widget.isActive,
-                  bobDelay: widget.bobDelay,
-                  child: _buildArt(),
-                ),
-                Positioned(
-                  top: -widget.size * 0.15,
-                  child: DriftingNotes(
+    // No visible name plate (Cooper, 2026-12-04: the playground shows the
+    // instruments alone); a screen reader still hears each one's name.
+    return Semantics(
+      button: true,
+      label: widget.instrument.label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _handleTap,
+        child: ScaleTransition(
+          scale: _pressScale,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Deliberately no fixed-width box here — [_buildArt] is sized
+              // by height alone so each instrument's own aspect ratio comes
+              // through (see the class doc); a Stack (unlike a SizedBox)
+              // reports its non-positioned child's natural size, so the
+              // drifting-notes overlay doesn't force a square footprint.
+              Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.center,
+                children: [
+                  GlowWiggleCharacter(
                     size: widget.size,
-                    active: widget.isActive,
+                    isActive: widget.isActive,
+                    bobDelay: widget.bobDelay,
+                    child: _buildArt(),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            _buildNamePlate(),
-          ],
+                  Positioned(
+                    top: -widget.size * 0.15,
+                    child: DriftingNotes(
+                      size: widget.size,
+                      active: widget.isActive,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -329,37 +333,4 @@ class _InstrumentCharacterState extends State<_InstrumentCharacter>
     dimension: widget.size,
     child: InstrumentLookImage(widget.instrument.art),
   );
-
-  Widget _buildNamePlate() {
-    return AnimatedContainer(
-      duration: AppAnimations.fast,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: 2,
-      ),
-      decoration: BoxDecoration(
-        color: widget.isActive
-            ? AppColors.card
-            : AppColors.card.withValues(alpha: 0.82),
-        borderRadius: BorderRadius.circular(AppSpacing.radiusRound),
-        border: Border.all(
-          color: widget.isActive ? widget.instrument.color : AppColors.cardEdge,
-          width: widget.isActive ? 2 : 1,
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: AppColors.shadow,
-            blurRadius: 6,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Text(
-        widget.instrument.label,
-        style: AppTypography.label.copyWith(
-          color: widget.isActive ? AppColors.ink : AppColors.textSecondary,
-        ),
-      ),
-    );
-  }
 }

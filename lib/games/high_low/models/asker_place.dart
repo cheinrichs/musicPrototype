@@ -62,7 +62,12 @@ class AskerPlace {
   /// Clef's size against the largest Piper's place allows, and how far up
   /// the screen her feet sit, as a share of its height.
   static const double clefScale = 0.75;
-  static const double clefLift = 0.12;
+
+  ///
+  /// 0.02 (was 0.12): Cooper, 2026-12-04, "we just overshot it a bit" —
+  /// down by half of her whole rise (0.12 of her own, plus the scene's
+  /// 0.08 [sceneLift]), so her feet now sit 0.10 of the screen up in all.
+  static const double clefLift = 0.02;
 
   /// How long the swap takes: the one leaving slides off to the left in the
   /// first half, the one arriving slides in from there in the second, so

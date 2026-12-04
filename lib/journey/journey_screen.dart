@@ -906,12 +906,12 @@ class _JourneyScreenState extends State<JourneyScreen> {
             // Clef stands beyond the path's far edge, drawn before the
             // stones. The chest sits ON its stone, so after them — and
             // over everything once it wakes and lifts off.
-            _buildCompanion(g, current, clef: true),
+            if (showCompanions) _buildCompanion(g, current, clef: true),
             for (var i = 0; i < count; i++) _buildStone(g, i, current),
             if (!_chestHidden && !_chestAwake) _buildChest(g, chestStone),
             if (_arrowFrom != null && _arrowFrom! + 2 < count)
               _buildArrow(g, _arrowFrom!),
-            _buildCompanion(g, current, clef: false),
+            if (showCompanions) _buildCompanion(g, current, clef: false),
             _buildPin(g, current),
             if (!_chestHidden && _chestAwake) _buildChestScrim(g),
             if (!_chestHidden && _chestAwake) _buildChest(g, chestStone),
@@ -1331,6 +1331,13 @@ class _JourneyScreenState extends State<JourneyScreen> {
       right: l.piperRight,
     );
   }
+
+  /// Whether Piper and Clef walk the map with the child's pin. Off (Cooper,
+  /// 2026-12-04: "i wanna try removing Piper and Clef from the journey
+  /// map"): a trial, so this one switch brings them back. Only the map's
+  /// two walkers; the pin, the stones and a stone's own celebration are
+  /// untouched.
+  static const bool showCompanions = false;
 
   /// Piper and Clef strung along the path with the child — a party walking
   /// it, not a huddle on one spot (Cooper, 2026-11). They walk on with the

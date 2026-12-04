@@ -49,10 +49,16 @@ class GroveLayout {
 
   // ---- the characters ----
 
-  /// Piper: a share of the height, for this crowded screen (A2).
-  /// 0.48, not 0.5: at half the height the SE's cards came out at 63.3 pt,
-  /// under the touch floor.
-  double get piperHeight => screen.height * 0.48;
+  /// Piper: a share of the height (A2). 0.60 (Cooper, 2026-12-04: "Piper
+  /// should be 25% bigger here", from 0.48). The band the stumps share is
+  /// still measured from her old 0.48 size ([_piperReserveWidth]), so the
+  /// cards keep the touch floor on the SE; her extra size reaches into the
+  /// band's margin, where her widest pose's empty canvas is.
+  double get piperHeight => screen.height * 0.60;
+
+  /// The room the stumps leave Piper: her widest pose at her old 0.48.
+  double get _piperReserveWidth =>
+      _widest(CharacterArt.piper, screen.height * 0.48);
 
   /// Clef: smaller, as on the other screens' platforms.
   double get clefHeight => screen.height * 0.30;
@@ -71,13 +77,14 @@ class GroveLayout {
 
   /// Both stand on the ground line, at the outer edges, facing in.
   double get piperCentreX => insets.left + _margin + piperWidth / 2;
+  double get _piperReserveRight => insets.left + _margin + _piperReserveWidth;
   double get clefCentreX =>
       screen.width - insets.right - _margin - clefWidth / 2;
   double get feetY => screen.height - screen.height * 0.04;
 
   // ---- the band the stumps share ----
 
-  double get _bandLeft => piperCentreX + piperWidth / 2 + _margin;
+  double get _bandLeft => _piperReserveRight + _margin;
   double get _bandRight => clefCentreX - clefWidth / 2 - _margin;
   double get bandWidth => _bandRight - _bandLeft;
 
