@@ -4,6 +4,7 @@ import 'package:flutter_soloud/flutter_soloud.dart';
 
 import '../../../audio/audio_controller.dart';
 import '../../../audio/sfx_type.dart';
+import '../../../audio/spoken_line.dart';
 import '../../high_low/models/high_low_instrument.dart';
 import 'melody_renderer.dart';
 
@@ -34,6 +35,10 @@ abstract class GroveAudio {
   void stop();
   void release(GroveMelody melody);
   Future<void> playSfx(SfxType sfx);
+
+  /// A recorded line, to its end. Only recorded lines are ever passed.
+  Future<void> speak(SpokenLine line);
+  void stopSpeaking();
 }
 
 /// The real thing: decodes each note sample once, renders with
@@ -98,4 +103,10 @@ class EngineGroveAudio implements GroveAudio {
 
   @override
   Future<void> playSfx(SfxType sfx) => _audio.playSfx(sfx);
+
+  @override
+  Future<void> speak(SpokenLine line) => _audio.playVoiceLineAndAwait(line);
+
+  @override
+  void stopSpeaking() => _audio.stopCurrentClip();
 }

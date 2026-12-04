@@ -18,9 +18,8 @@ import 'spoken_line.dart';
 /// - **Rule 12:** a line with no pole word is recorded by both and
 ///   alternates — see `SharedVoiceLine`.
 ///
-/// ⚠️ THE MATCHING GROVE NEVER SPEAKS (Cooper, 2026-11-29): nothing here is
-/// reachable from `lib/games/matching_grove/`, and a test fails the build if
-/// it ever is.
+/// The Matching Grove speaks only shared lines for now (its own are not
+/// recorded): see `GroveGameState` and docs/product/VOICE_LINES.md.
 ///
 /// Not members, so never played: the two High vs Low A1 "after" lines
 /// (`hlClefPopHigh`, `hlPiperPopLow`, struck through in the Doc), and the four

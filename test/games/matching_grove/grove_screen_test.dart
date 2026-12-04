@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:ear_trainer/audio/sfx_type.dart';
+import 'package:ear_trainer/audio/spoken_line.dart';
 import 'package:ear_trainer/games/high_low/models/high_low_instrument.dart';
 import 'package:ear_trainer/games/matching_grove/audio/grove_audio.dart';
 import 'package:ear_trainer/games/matching_grove/models/grove_layout.dart';
@@ -24,6 +25,11 @@ class _FakeGrove implements GroveAudio {
   void stop() {}
   @override
   void release(GroveMelody m) {}
+  @override
+  Future<void> speak(SpokenLine line) async => spoken.add(line);
+  @override
+  void stopSpeaking() {}
+  final List<SpokenLine> spoken = [];
   @override
   Future<void> playSfx(SfxType s) async {}
 }

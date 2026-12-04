@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:ear_trainer/audio/sfx_type.dart';
+import 'package:ear_trainer/audio/shared_voice_line.dart';
+import 'package:ear_trainer/audio/spoken_line.dart';
 import 'package:ear_trainer/games/high_low/models/high_low_instrument.dart';
 import 'package:ear_trainer/games/matching_grove/audio/grove_audio.dart';
 import 'package:ear_trainer/games/matching_grove/state/grove_game_state.dart';
@@ -33,6 +35,11 @@ class _FakeGrove implements GroveAudio {
   void stop() {}
   @override
   void release(GroveMelody m) {}
+  @override
+  Future<void> speak(SpokenLine line) async => spoken.add(line);
+  @override
+  void stopSpeaking() {}
+  final List<SpokenLine> spoken = [];
   @override
   Future<void> playSfx(SfxType s) async => sfx.add(s);
 }
@@ -175,6 +182,9 @@ void main() {
     game.popBubble(1 - answer);
     expect(game.wigglesOf(1 - answer), 3);
     expect(audio.sfx, isEmpty, reason: 'a wrong pop makes no sound');
+    expect(audio.spoken, [
+      SharedVoiceLine.hmm(piper: true),
+    ], reason: '"Hmm" on the SECOND wrong in a row, never the first');
     game.popBubble(answer);
     expect(game.burstStump, answer);
     await tester.pump(GroveGameState.bubbleBurst);
@@ -340,5 +350,27 @@ void main() {
     expect(game.records.single.skipped, isTrue);
     expect(audio.sfx, isEmpty);
     game.dispose();
+  });
+
+  testWidgets('Explore: the stall nudge once, after the bubbles have been '
+      'awake a while with no pop; never at Observe', (tester) async {
+    final audio = _FakeGrove();
+    final game = _game(audio, stage: AgencyStage.explore)..startGame();
+    await tester.pump(_comparison);
+    await tester.pump(
+      GroveGameState.stallDelay - const Duration(milliseconds: 100),
+    );
+    expect(audio.spoken, isEmpty);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(audio.spoken, [SharedVoiceLine.stall(piper: true)]);
+    await tester.pump(GroveGameState.stallDelay * 2);
+    expect(audio.spoken, hasLength(1), reason: 'once a round');
+    game.dispose();
+
+    final observeAudio = _FakeGrove();
+    final observe = _game(observeAudio)..startGame();
+    await tester.pump(_comparison + GroveGameState.stallDelay * 2);
+    expect(observeAudio.spoken, isEmpty);
+    observe.dispose();
   });
 }

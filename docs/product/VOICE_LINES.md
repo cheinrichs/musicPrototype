@@ -39,9 +39,20 @@ diverge. **Not wired:** the two High vs Low A1 "after" lines the Doc strikes thr
 yet (a Journey stone's set leaves at once, and card 196 removed "play again", which the
 "Again?" takes promise). Cooper's call where they go.
 
-⚠️ **THE MATCHING GROVE NEVER SPEAKS** (Cooper, 2026-11-29). Nothing in
-`lib/games/matching_grove/` can reach a line (a test fails the build if it does), and the
-Grove stops any line still sounding from another screen before its first melody.
+**Same or Different (the Matching Grove) speaks again** (Cooper, 2026-12-04: "character
+lines can be added to Grove"; silent from 2026-11-29 until then). Only what is recorded
+plays, as Bright & Dark: the shared stall nudge at Explore and "Hmm" on two wrong in a
+row, Piper and Clef taking turns by round. Its own lines, from Cooper's Melody Cards
+design, are written and NOT RECORDED (nothing speaks them yet):
+
+| Line | When | Who |
+|---|---|---|
+| "Those melodies match!" | Observe, after both melodies, when they match | the round's speaker |
+| "Those melodies sound different!" | Observe, after both melodies, when they differ | the round's speaker |
+| "Do those melodies match, or are they different?" | Explore and Decide, after both melodies | the round's speaker |
+
+Each needs both characters' takes (rule 12: no pole word). The Grove still stops any
+line sounding from another screen before its first melody.
 
 ### How the rules are built in
 

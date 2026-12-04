@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import '../../../audio/sfx_type.dart';
+import '../../../audio/shared_voice_line.dart';
+import '../../../audio/spoken_line.dart';
 import '../../../models/agency_stage.dart';
 import '../../../models/game_status.dart';
 import '../../../models/round_set_length.dart';
@@ -15,9 +17,14 @@ import '../models/grove_round.dart';
 /// The Matching Grove (MATCHING_GROVE_SPEC.md): two melodies from the
 /// hidden groves, and the cards that show whether they matched.
 ///
-/// **Voice:** silent from 2026-11-29 (Cooper's play-test without lines)
-/// until 2026-12-04, when he brought the character lines back ("character
-/// lines can be added to Grove"). Its own lines are not recorded yet.
+/// **Voice: only what is recorded** (as Bright & Dark). Silent from
+/// 2026-11-29 (Cooper's play-test without lines) until 2026-12-04, when he
+/// brought the lines back ("character lines can be added to Grove"). The
+/// Grove's own lines (docs/product/VOICE_LINES.md, "Same or Different")
+/// are written, not recorded, so nothing speaks them yet. The shared lines
+/// that are recorded play: Explore's stall nudge, and "Hmm" on a pattern
+/// (two wrong in a row, never one). Piper and Clef take turns by round:
+/// both are on screen and neither owns an answer.
 ///
 /// **MELODY CARDS (Cooper's redesign, 2026-12-04).** Each melody becomes a
 /// card: on its LAST NOTE a card comes out of its grove and floats up to
@@ -111,6 +118,13 @@ class GroveGameState extends ChangeNotifier {
   /// How long the two agreeing rows glow before the next round.
   static const matchedHold = Duration(milliseconds: 1200);
 
+  /// Explore's stall nudge: this long after the bubbles wake with no pop
+  /// (Bright & Dark's starting value, for Cooper to feel on device).
+  static const stallDelay = Duration(seconds: 8);
+
+  /// "Hmm" after this many wrong answers in a row — a pattern, never one.
+  static const nudgeAfterWrong = 2;
+
   final List<GroveRound> _rounds = [];
   int _index = 0;
   GameStatus _status = GameStatus.notStarted;
@@ -126,6 +140,11 @@ class GroveGameState extends ChangeNotifier {
   bool _flown = false;
   bool _revealed = false;
   bool _matched = false;
+  Timer? _stallTimer;
+  bool _stallSpoken = false;
+  int _wrongStreak = 0;
+  SpokenLine? _speakingLine;
+  int _speakingGeneration = 0;
   final List<int> _bounces = [0, 0, 0, 0];
   int? _burstStump;
   final List<int> _wiggles = [0, 0];
@@ -198,6 +217,14 @@ class GroveGameState extends ChangeNotifier {
 
   /// The two rows agree, and glow together: the round's payoff.
   bool get matched => _matched;
+
+  /// The line sounding now, and who says it — for the speaking mouth.
+  SpokenLine? get speakingLine => _speakingLine;
+  bool? get speakingIsPiper => _speakingLine?.isPiper;
+  int get speakingGeneration => _speakingGeneration;
+
+  /// Who speaks this round: Piper and Clef take turns.
+  bool get _piperSpeaks => _index.isEven;
 
   /// Bumped at each tap on [index] (0, 1: the stumps' pairs; 2, 3: Decide's
   /// candidates) — a little bounce, nothing more.
@@ -273,6 +300,10 @@ class GroveGameState extends ChangeNotifier {
     _flown = false;
     _revealed = false;
     _matched = false;
+    _stallTimer?.cancel();
+    _stallSpoken = false;
+    _wrongStreak = 0;
+    _stopSpeaking();
     _bounces.fillRange(0, _bounces.length, 0);
     _burstStump = null;
     _wiggles.fillRange(0, 2, 0);
@@ -333,7 +364,49 @@ class GroveGameState extends ChangeNotifier {
     _playingSide = null;
     _heardBoth = true;
     _status = GameStatus.awaitingInput;
+    _armStall();
     notifyListeners();
+  }
+
+  Future<void> _speak(SpokenLine line) async {
+    _speakingLine = line;
+    final generation = ++_speakingGeneration;
+    notifyListeners();
+    await _audio.speak(line);
+    if (_disposed || generation != _speakingGeneration) return;
+    _speakingLine = null;
+    notifyListeners();
+  }
+
+  void _stopSpeaking() {
+    if (_speakingLine == null) return;
+    _audio.stopSpeaking();
+    _speakingLine = null;
+    _speakingGeneration++;
+  }
+
+  /// Explore: once a round, if the bubbles have been awake [stallDelay]
+  /// with no pop and nothing sounding.
+  void _armStall() {
+    _stallTimer?.cancel();
+    if (agencyStage != AgencyStage.explore || _stallSpoken) return;
+    final round = _index;
+    _stallTimer = Timer(stallDelay, () {
+      if (round != _index || _disposed || !bubblesActive) return;
+      if (_playingSide != null || _speakingLine != null) return;
+      _stallSpoken = true;
+      unawaited(_speak(SharedVoiceLine.stall(piper: _piperSpeaks)));
+    });
+  }
+
+  /// A wrong answer: "Hmm" on the second in a row, never the first.
+  void _wrong() {
+    _wrongAttempts++;
+    _wrongStreak++;
+    if (_wrongStreak >= nudgeAfterWrong) {
+      _wrongStreak = 0;
+      unawaited(_speak(SharedVoiceLine.hmm(piper: _piperSpeaks)));
+    }
   }
 
   /// Melody [side]'s card comes out on its last note — once a round: a
@@ -419,6 +492,7 @@ class GroveGameState extends ChangeNotifier {
     }
     _replays++;
     _audio.stop();
+    _stopSpeaking();
     unawaited(_playComparison(++_token));
   }
 
@@ -437,6 +511,7 @@ class GroveGameState extends ChangeNotifier {
     if (melody == null) return;
     _replays++;
     _audio.stop();
+    _stopSpeaking();
     unawaited(_playOne(++_token, side, melody));
   }
 
@@ -468,8 +543,8 @@ class GroveGameState extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    // Wrong: a wiggle, nothing else. Silent: no nudge (see the class doc).
-    _wrongAttempts++;
+    // Wrong: a wiggle; "Hmm" only on a pattern (see the class doc).
+    _wrong();
     _wiggles[stump]++;
     notifyListeners();
   }
@@ -484,7 +559,7 @@ class GroveGameState extends ChangeNotifier {
       _resolve();
       return;
     }
-    _wrongAttempts++;
+    _wrong();
     _wrongDrops++;
     notifyListeners();
   }
@@ -511,6 +586,8 @@ class GroveGameState extends ChangeNotifier {
     if (round == null || _resolved) return;
     _resolved = true;
     _audio.stop();
+    _stallTimer?.cancel();
+    _stopSpeaking();
     _correct++;
     _record();
     final token = ++_token;
@@ -619,6 +696,8 @@ class GroveGameState extends ChangeNotifier {
   void _finish({required bool reward}) {
     ++_token;
     _timer?.cancel();
+    _stallTimer?.cancel();
+    _stopSpeaking();
     _sceneTimer?.cancel();
     _audio.stop();
     _release();
@@ -635,6 +714,7 @@ class GroveGameState extends ChangeNotifier {
     ++_token;
     _timer?.cancel();
     _sceneTimer?.cancel();
+    _stallTimer?.cancel();
     for (final t in _emergeTimers) {
       t?.cancel();
     }

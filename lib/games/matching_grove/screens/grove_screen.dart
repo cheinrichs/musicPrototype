@@ -25,7 +25,7 @@ import '../../high_low/models/high_low_instrument.dart';
 import '../../high_low/ordering/ordering_slot.dart';
 import '../../high_low/widgets/character_art.dart';
 import '../../high_low/widgets/high_low_header.dart';
-import '../../high_low/widgets/mouth_frames.dart';
+import '../../high_low/widgets/speaking_pulse.dart';
 import '../models/card_sheets.dart';
 import '../models/grove_round.dart';
 import '../models/grove_layout.dart';
@@ -554,13 +554,18 @@ class _GroveScreenState extends State<GroveScreen> {
         onTap: _game.replay,
         child: Align(
           alignment: Alignment.bottomCenter,
-          child: CharacterSprite(
-            art: art,
-            pose: _game.resolved && _game.agencyStage != AgencyStage.observe
-                ? CharacterPose.celebrating
-                : CharacterPose.speaking,
-            mouth: MouthFrame.closed,
-            height: height,
+          child: SpeakingPulse.builder(
+            speaking: _game.speakingIsPiper == piper,
+            line: _game.speakingLine?.assetName,
+            generation: _game.speakingGeneration,
+            builder: (context, amplitude, mouth) => CharacterSprite(
+              art: art,
+              pose: _game.resolved && _game.agencyStage != AgencyStage.observe
+                  ? CharacterPose.celebrating
+                  : CharacterPose.speaking,
+              mouth: mouth,
+              height: height,
+            ),
           ),
         ),
       ),
