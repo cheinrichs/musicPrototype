@@ -64,6 +64,15 @@ class ProgressSource {
     return ((doneBefore + roundsDone.clamp(0, rounds)) / t).clamp(0.0, 1.0);
   }
 
+  /// The round dots (card 223): how many are filled, of how many — the
+  /// game's own set, or the whole stone when it is one part of one.
+  (int, int) dots({required int roundsDone, required int rounds}) {
+    final done = roundsDone.clamp(0, rounds);
+    final t = total;
+    if (t == null) return (done, rounds);
+    return ((doneBefore + done).clamp(0, t), t);
+  }
+
   @override
   bool operator ==(Object other) =>
       other is ProgressSource &&

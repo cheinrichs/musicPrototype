@@ -12,7 +12,7 @@ import 'package:ear_trainer/games/high_low/models/round_instrumentation.dart';
 import 'package:ear_trainer/games/high_low/services/agency_advancement.dart';
 import 'package:ear_trainer/games/tier_progression.dart';
 import 'package:ear_trainer/models/agency_stage.dart';
-import 'package:ear_trainer/ui/components/round_set_progress_bar.dart';
+import 'package:ear_trainer/ui/components/round_dots.dart';
 
 RoundInstrumentation _round({bool skipped = false}) => RoundInstrumentation(
   promptNumber: 1,
@@ -396,12 +396,16 @@ void main() {
         ),
       );
       await tester.pump(const Duration(seconds: 1));
+      final dots = tester.widget<RoundDots>(find.byType(RoundDots));
       expect(
-        tester
-            .widget<RoundSetProgressBar>(find.byType(RoundSetProgressBar))
-            .progress,
-        0.4,
-        reason: "two of the stone's five rounds already played",
+        dots.total,
+        5,
+        reason: "the stone's five rounds, not the game's two",
+      );
+      expect(
+        dots.filled,
+        2,
+        reason: "two of the stone's rounds already played",
       );
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 5));

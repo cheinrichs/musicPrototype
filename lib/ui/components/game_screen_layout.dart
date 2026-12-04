@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/theme.dart';
+import 'round_dots.dart';
 
 /// Shared scaffold for the per-prompt ear-training game screens.
 ///
@@ -33,6 +34,10 @@ class GameScreenLayout extends StatelessWidget {
   /// `Center` instead, which only hit-tests where it actually paints.
   final bool scrollableBody;
 
+  /// The round dots, (filled, total), centred at the bottom above the safe
+  /// area (card 223). Null: none.
+  final (int, int)? dots;
+
   const GameScreenLayout({
     super.key,
     required this.header,
@@ -40,6 +45,7 @@ class GameScreenLayout extends StatelessWidget {
     this.footer,
     this.background,
     this.scrollableBody = true,
+    this.dots,
   });
 
   @override
@@ -49,6 +55,16 @@ class GameScreenLayout extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           if (background != null) background!,
+          if (dots case (final filled, final total))
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom:
+                  MediaQuery.paddingOf(context).bottom + RoundDots.bottomGap,
+              child: Center(
+                child: RoundDots(filled: filled, total: total),
+              ),
+            ),
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.symmetric(

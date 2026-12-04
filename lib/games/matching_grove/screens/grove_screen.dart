@@ -95,6 +95,13 @@ class _GroveScreenState extends State<GroveScreen> {
       insets: MediaQuery.paddingOf(context),
     );
     return GameScreenLayout(
+      dots: (
+        _game.status == GameStatus.completed
+            ? _game.totalPrompts
+            : _game.currentPromptIndex,
+        _game.totalPrompts,
+      ),
+
       background: Stack(
         fit: StackFit.expand,
         children: [
@@ -127,7 +134,6 @@ class _GroveScreenState extends State<GroveScreen> {
           _game.leaveSet();
           context.go(AppRoutes.home);
         },
-        progress: _game.setProgress,
         captionText: _game.captionText,
         skipEnabled: _game.status != GameStatus.completed,
         onSkip: _game.escape,

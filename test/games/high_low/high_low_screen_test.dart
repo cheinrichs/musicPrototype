@@ -5,8 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ear_trainer/ui/components/round_dots.dart';
 import 'package:ear_trainer/ui/theme/theme.dart';
-import 'package:ear_trainer/ui/components/round_set_progress_bar.dart';
 import 'package:ear_trainer/app/art_registry.dart';
 import 'package:ear_trainer/app/config.dart';
 import 'package:ear_trainer/app/router.dart';
@@ -38,7 +38,6 @@ import 'package:ear_trainer/models/game_status.dart';
 import 'package:ear_trainer/models/round_order.dart';
 import 'package:ear_trainer/ui/components/answer_bubble.dart';
 import 'package:ear_trainer/ui/components/drop_snap.dart';
-import 'package:ear_trainer/ui/components/progress_dots.dart';
 
 void main() {
   // Only the new "dev gate scoped to the adult profile" group below
@@ -149,12 +148,12 @@ void main() {
     },
   );
 
-  testWidgets('on an SE the one-line caption sits clear of the bar and fits '
-      'whole — written short, never cut (cards 216, hIKjobsB)', (tester) async {
+  testWidgets('on an SE the one-line caption sits clear of the close and fits '
+      'whole — written short, never cut (cards 216, 223, hIKjobsB)', (
+    tester,
+  ) async {
     await pumpAndFinishIntro(tester, viewport: tightViewport);
-    final bar = tester.getRect(
-      find.byKey(const ValueKey('round-set-progress')),
-    );
+    final bar = tester.getRect(find.byKey(const ValueKey('close-plate')));
     final plate = tester.getRect(
       find
           .descendant(
@@ -1498,9 +1497,11 @@ void main() {
       );
     });
 
-    testWidgets('the top row (Trello card 216): close on its plate, a SHORT '
-        'bar, the one-line caption, then Skip — all in one row at the top, '
-        'and no game title', (tester) async {
+    testWidgets('the top row (Trello card 216): close on its plate, the '
+        'one-line caption, then Skip — all in one row at the top, no game '
+        'title; the round count is dots at the bottom (card 223)', (
+      tester,
+    ) async {
       await pumpAndFinishIntro(tester, viewport: roomyViewport);
       final size = roomyViewport;
 
@@ -1514,30 +1515,26 @@ void main() {
             )
             .first,
       );
-      final bar = tester.getRect(
-        find.byKey(const ValueKey('round-set-progress')),
-      );
 
       expect(close.left, lessThan(size.width * 0.1));
       expect(close.center.dy, lessThan(size.height * 0.2));
       expect(skip.right, greaterThan(size.width * 0.9));
       expect(skip.height, lessThanOrEqualTo(44));
       // Left to right, one row.
-      expect(bar.left, greaterThan(close.right));
-      expect(plate.left, greaterThan(bar.right));
+      expect(plate.left, greaterThan(close.right));
       expect(skip.left, greaterThan(plate.right));
-      for (final r in [bar, plate, skip]) {
+      for (final r in [plate, skip]) {
         expect((r.center.dy - close.center.dy).abs(), lessThan(4));
       }
-      // A third of the row it used to fill.
-      expect(bar.width, lessThan(size.width * 0.3));
-      expect(bar.height, greaterThanOrEqualTo(RoundSetProgressBar.height));
       expect(find.text('High vs Low'), findsNothing, reason: 'no title');
       expect(
-        find.byType(ProgressDots),
+        find.byKey(const ValueKey('round-set-progress')),
         findsNothing,
-        reason: 'one continuous bar; the pips were withdrawn (card 196)',
+        reason: 'the bar is gone; the dots replace it (card 223)',
       );
+      final dots = tester.getRect(find.byKey(const ValueKey('round-dots')));
+      expect((dots.center.dx - size.width / 2).abs(), lessThan(1));
+      expect(dots.bottom, greaterThan(size.height * 0.9));
       expect(find.text('I want something new'), findsNothing);
 
       // Close and Skip stay out of the bottom band (adult/escape controls,
@@ -1746,9 +1743,9 @@ void main() {
   });
 
   group('the round set has an end (Trello card 196)', () {
-    testWidgets('the bar fills a step per round from the shared per-agency '
-        'count, and a full bar ends the set on the games screen — never the '
-        'reward screen, never a silent restart', (tester) async {
+    testWidgets('a dot fills per round from the shared per-agency count '
+        '(card 223), and the last dot ends the set on the games screen — never '
+        'the reward screen, never a silent restart', (tester) async {
       SharedPreferences.setMockInitialValues({});
       tester.view.physicalSize = roomyViewport;
       tester.view.devicePixelRatio = 1.0;
@@ -1786,16 +1783,19 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.byKey(const ValueKey('round-set-progress')), findsOneWidget);
+      expect(find.byKey(const ValueKey('round-dots')), findsOneWidget);
+      expect(tester.widget<RoundDots>(find.byType(RoundDots)).total, 3);
+      expect(tester.widget<RoundDots>(find.byType(RoundDots)).filled, 0);
       expect(state.setProgress, 0);
       for (var round = 0; round < 3; round++) {
         state.tapInstrument(0);
         state.tapInstrument(1);
         state.tapArrow();
         await tester.pump();
-        if (round < 2) {
-          expect(state.setProgress, closeTo((round + 1) / 3, 1e-9));
-        }
+        expect(
+          tester.widget<RoundDots>(find.byType(RoundDots)).filled,
+          round + 1,
+        );
       }
       expect(state.setProgress, 1);
       await tester.runAsync(

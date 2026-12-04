@@ -93,6 +93,13 @@ class _BrightDarkScreenState extends State<BrightDarkScreen> {
       insets: MediaQuery.paddingOf(context),
     );
     return GameScreenLayout(
+      dots: (
+        _game.status == GameStatus.completed
+            ? _game.totalPrompts
+            : _game.currentPromptIndex,
+        _game.totalPrompts,
+      ),
+
       background: Stack(
         fit: StackFit.expand,
         children: [
@@ -108,7 +115,6 @@ class _BrightDarkScreenState extends State<BrightDarkScreen> {
           _game.leaveSet();
           context.go(AppRoutes.home);
         },
-        progress: _game.setProgress,
         captionText: _game.captionText,
         guidanceText: _game.guidanceText,
         skipEnabled: _game.status != GameStatus.completed,

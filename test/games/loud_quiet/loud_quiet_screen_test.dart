@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:ear_trainer/ui/components/round_dots.dart';
 import 'package:ear_trainer/app/art_registry.dart';
 import 'package:ear_trainer/app/router.dart';
 import 'package:ear_trainer/audio/audio_controller.dart';
@@ -590,29 +591,23 @@ void main() {
     }
   });
 
-  double barFill(WidgetTester tester) {
-    final bar = tester.getSize(
-      find.byKey(const ValueKey('round-set-progress')),
-    );
-    final fill = tester.getSize(
-      find.byKey(const ValueKey('round-set-progress-fill')),
-    );
-    return fill.width / (bar.width - 4);
-  }
+  int dotsFilled(WidgetTester tester) =>
+      tester.widget<RoundDots>(find.byType(RoundDots)).filled;
 
-  testWidgets('the progress bar fills a step per round, and when full the '
+  testWidgets('a dot fills per round (card 223), and when all are filled the '
       'set really ends — the games screen after a beat, never a silent '
       'restart or a reward screen (card 196)', (tester) async {
     await mount(tester);
     expect(game.totalPrompts, 3, reason: 'Observe: the shared setting');
-    expect(barFill(tester), closeTo(0, 0.01));
+    expect(tester.widget<RoundDots>(find.byType(RoundDots)).total, 3);
+    expect(dotsFilled(tester), 0);
     game.escape();
     await frames(tester, 600);
-    expect(barFill(tester), closeTo(1 / 3, 0.02));
+    expect(dotsFilled(tester), 1);
     game.escape();
     game.escape();
     await frames(tester, 600);
-    expect(barFill(tester), closeTo(1, 0.02));
+    expect(dotsFilled(tester), 3);
     expect(find.text('home'), findsNothing, reason: 'shown full first');
     await frames(tester, 400);
     expect(find.text('home'), findsOneWidget);
@@ -620,18 +615,19 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('the close sits on its own solid plate beside the bar (card '
-      '216), the whole plate takes the tap, and leaving logs its own event '
-      '(card 196)', (tester) async {
+  testWidgets('the close sits on its own solid plate (card 216), the whole '
+      'plate takes the tap, and leaving logs its own event (card 196)', (
+    tester,
+  ) async {
     await mount(tester);
     final close = tester.getRect(find.byKey(const ValueKey('close-plate')));
-    final bar = tester.getRect(
-      find.byKey(const ValueKey('round-set-progress')),
-    );
     expect(close.width, greaterThanOrEqualTo(44));
     expect(close.height, greaterThanOrEqualTo(44));
-    expect(bar.width, lessThan(667 * 0.3), reason: 'a third of what it was');
-    expect((close.center.dy - bar.center.dy).abs(), lessThan(4));
+    expect(
+      find.byKey(const ValueKey('round-set-progress')),
+      findsNothing,
+      reason: 'the bar is gone; dots at the bottom count the set (card 223)',
+    );
     // The whole of the close takes a tap, corner to corner.
     for (final p in [
       close.center,

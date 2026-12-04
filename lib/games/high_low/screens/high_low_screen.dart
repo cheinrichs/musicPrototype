@@ -224,16 +224,15 @@ class _HighLowScreenState extends State<HighLowScreen> {
     }
   }
 
-  /// The progress bar's fill, from the source the game was entered with:
+  /// The round dots (card 223), from the source the game was entered with:
   /// its own set (the library), or the stone it is one part of — where a
-  /// round of any game is one step of the stone's total.
-  double get _barFill {
+  /// round of any game is one dot of the stone's total.
+  (int, int) get _dots {
     final g = _gameState;
     final done = g.status == GameStatus.completed
         ? g.totalPrompts
         : g.currentPromptIndex;
-    return (widget.entry?.progress ?? const ProgressSource.ownSet()).fill(
-      ownFraction: g.setProgress,
+    return (widget.entry?.progress ?? const ProgressSource.ownSet()).dots(
       roundsDone: done,
       rounds: g.totalPrompts,
     );
@@ -393,6 +392,8 @@ class _HighLowScreenState extends State<HighLowScreen> {
       child: Stack(
         children: [
           GameScreenLayout(
+            dots: _dots,
+
             // The scene (stumps' instruments + flanking Piper/Clef) is
             // composed into the *background* layer, not the body — see
             // [_buildScene] for why: it needs to be sized and positioned
@@ -426,7 +427,6 @@ class _HighLowScreenState extends State<HighLowScreen> {
                 }
                 context.go(AppRoutes.home);
               },
-              progress: _barFill,
               // The instruction stays put; Explore's six-second guidance
               // joins it as a line beneath, never replaces it (Trello card
               // 193). See [HighLowGameState.secondaryCaptionText].
