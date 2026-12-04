@@ -183,9 +183,6 @@ class _HighLowScreenState extends State<HighLowScreen> {
     super.initState();
     _canUseDevTools = _resolveCanUseDevTools();
     _showDevGate = _canUseDevTools && widget.entry == null;
-    // Every set starts with trial instruments OUT; only the dev gate's
-    // switch, reachable on the dev profile alone, brings them in.
-    HighLowInstrument.trialsEnabled = false;
     _ownsGameState = widget.gameState == null || widget.ownsGameState;
     // The round count comes from the one shared per-agency setting (Trello
     // card 196), as Loud or Quiet's does.
@@ -308,7 +305,6 @@ class _HighLowScreenState extends State<HighLowScreen> {
 
   void _startFromDevGate() {
     final devSettings = context.read<DevSettingsState>();
-    HighLowInstrument.trialsEnabled = devSettings.xylophoneTrial;
     // Ordering is a separate skill (Trello card 168), selected by its own
     // toggle rather than a fourth AgencyStage value the way `.order` used
     // to work — see [DevSettingsState.orderingSelected].

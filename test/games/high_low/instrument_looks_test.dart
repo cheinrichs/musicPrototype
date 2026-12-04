@@ -83,8 +83,6 @@ void main() {
 
   group('the electric guitar: LIVE (Cooper, 2026-11-29)', () {
     test('in every pool with trials OFF, as a child plays', () {
-      HighLowInstrument.trialsEnabled = false;
-      expect(HighLowInstrument.electricGuitar.isTrial, isFalse);
       expect(
         HighLowInstrument.inPlay,
         contains(HighLowInstrument.electricGuitar),
@@ -97,7 +95,6 @@ void main() {
 
     test('a child\'s High vs Low T3 and T4 really deal acoustic against '
         'electric, either one the higher', () {
-      HighLowInstrument.trialsEnabled = false;
       final generator = PromptGenerator(random: math.Random(11));
       for (final tier in [ConceptTier.t3, ConceptTier.t4]) {
         final higher = <HighLowInstrument>{};
@@ -130,10 +127,6 @@ void main() {
   group('the xylophone: LIVE (Cooper, 2026-11-29)', () {
     test('NO trial instrument is left: every instrument is in play with '
         'trials OFF, as a child plays', () {
-      HighLowInstrument.trialsEnabled = false;
-      for (final i in HighLowInstrument.values) {
-        expect(i.isTrial, isFalse, reason: i.name);
-      }
       expect(HighLowInstrument.inPlay, HighLowInstrument.values);
       expect(DynamicLadder.poolFor(2), contains(HighLowInstrument.xylophone));
     });
@@ -141,7 +134,6 @@ void main() {
     test('a child meets it in High vs Low, and in Loud or Quiet at EVERY '
         'level its +0.5 dB room allows, threes included — drawn at 0.73 '
         'there (Cooper, 2026-11-29)', () {
-      HighLowInstrument.trialsEnabled = false;
       final generator = PromptGenerator(random: math.Random(7));
       var seen = false;
       for (final tier in ConceptTier.values) {

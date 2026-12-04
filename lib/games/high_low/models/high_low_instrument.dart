@@ -333,26 +333,11 @@ enum HighLowInstrument {
   static List<int> variantsFor(int count) =>
       count >= 3 ? const [0, 1, 2] : const [0, 2];
 
-  /// Whether this is a trial instrument — playable only on the dev profile,
-  /// behind the dev gate. See [inPlay].
-  ///
-  /// ⚠️ NONE NOW: the electric guitar and the xylophone both went live on
-  /// 2026-11-29, so [trialsEnabled] and the dev gate's trial switch control
-  /// nothing. Kept, not removed, until Cooper decides whether the next
-  /// trial instrument will need them.
-  bool get isTrial => false;
-
-  /// Whether trial instruments join the rounds. Set at the start of a set:
-  /// true ONLY on the dev profile with the dev gate's trial switch on, so a
-  /// child never meets one.
-  static bool trialsEnabled = false;
-
-  /// The instruments rounds may draw from: every one, less the trials
-  /// unless [trialsEnabled].
-  static List<HighLowInstrument> get inPlay => [
-    for (final i in values)
-      if (!i.isTrial || trialsEnabled) i,
-  ];
+  /// The instruments rounds may draw from: every one. There are no trial
+  /// instruments: the electric guitar and the xylophone went live on
+  /// 2026-11-29, and the dev gate's Trials switch was removed on
+  /// 2026-12-04 (Cooper: "nothing should be left in trial on dev").
+  static List<HighLowInstrument> get inPlay => values;
 
   /// Looks for [count] positions of this instrument in one round, left to
   /// right: the outer pair for two (or one), all three for three — see

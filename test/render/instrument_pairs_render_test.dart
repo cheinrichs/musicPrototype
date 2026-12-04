@@ -64,8 +64,6 @@ void main() {
         bottom: 20 * 3,
       );
       addTearDown(tester.view.reset);
-      HighLowInstrument.trialsEnabled = true;
-      addTearDown(() => HighLowInstrument.trialsEnabled = false);
 
       final state = HighLowGameState(
         totalPrompts: 3,
