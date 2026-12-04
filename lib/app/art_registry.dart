@@ -96,6 +96,11 @@ abstract final class Art {
       column: 1,
       row: 0,
     ),
+    // Cooper's tile art (2026-12-04): a sunny card and a night card.
+    'game.bright_dark': ArtRef.file(
+      '$_dir/game_icon_bright_dark.png',
+      const Size(1536, 1024),
+    ),
     'game.same_different': ArtRef.cell(
       _gameIcons,
       image: _gameIconsSize,

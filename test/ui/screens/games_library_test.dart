@@ -1,3 +1,4 @@
+import 'package:ear_trainer/app/art_registry.dart';
 import 'package:ear_trainer/app/state/profile_state.dart';
 import 'package:ear_trainer/games/game_library.dart';
 import 'package:ear_trainer/journey/journey_state.dart';
@@ -59,6 +60,17 @@ void main() {
     expect(tile('matching_grove'), findsNothing);
     expect(find.text('Matching Grove'), findsNothing);
     expect(find.text('Same or Different'), findsOneWidget);
+  });
+
+  testWidgets("Bright & Dark's tile shows Cooper's card art, not an icon", (
+    tester,
+  ) async {
+    await mount(tester, adult: true);
+    expect(Art.has('game.bright_dark'), isTrue);
+    expect(
+      find.descendant(of: tile('bright_dark'), matching: find.byType(ArtImage)),
+      findsOneWidget,
+    );
   });
 
   testWidgets("a child sees High vs Low only; locked games are HIDDEN, not "
