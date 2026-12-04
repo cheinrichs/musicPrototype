@@ -821,20 +821,15 @@ class _HighLowScreenState extends State<HighLowScreen> {
             rect: ContinueBar.rectFor(layout.screen, layout.insets),
             child: ContinueBar(onTap: _gameState.tapArrow),
           ),
-        // Explore's bubbles (card 231), one just above each instrument's own
-        // art. Over everything, to be tapped.
+        // Explore's bubbles (card 231), one just below each instrument's own
+        // art, in front of its stump. Over everything, to be tapped.
         if (_gameState.agencyStage == AgencyStage.explore)
           for (final side in sides)
             if (_gameState.bubblesShown || _gameState.burstSide == side)
               _buildBubble(
                 layout,
                 side,
-                bubbleCentreY(
-                  layout,
-                  size.height,
-                  groundY + feetLifts[side],
-                  charSizes[side] * looks[side].heightFraction,
-                ),
+                bubbleCentreY(layout, size.height, groundY + feetLifts[side]),
               ),
         // No Listen Again button (Trello card 195): tapping either character
         // replays the round — see [_tappable].
@@ -842,28 +837,26 @@ class _HighLowScreenState extends State<HighLowScreen> {
     );
   }
 
-  /// A bubble's height: just above ITS OWN instrument's drawn art (feet
-  /// [feet] above the screen's bottom, art [art] tall), clear of the top bar
-  /// (Cooper, 2026-12-02: bubbles sat far above squat xylophones).
+  /// A bubble's height: just BELOW its own instrument's feet ([feet] above
+  /// the screen's bottom), in front of the stump it stands on (Cooper,
+  /// 2026-12-04; it was just above the art).
   ///
   /// ⚠️ WHAT CARD 231 ACTUALLY FORBIDS: a bubble's position derived from the
   /// ANSWER — drawn higher because its instrument plays the high note.
-  /// Following the instrument's ARTWORK is not that: art height is
-  /// independent of which side is given the high note, which is randomised
-  /// every round, so the same pair can be high-left one round and
-  /// high-right the next with the bubbles unmoved. Do not "fix" this back to
-  /// one shared height.
+  /// Following the instrument's own stump is not that: which stump a side
+  /// stands on is fixed by the side, and the high note is randomised every
+  /// round, so the bubbles never move with the answer.
   static double bubbleCentreY(
     SceneLayout layout,
     double screenHeight,
     double feet,
-    double art,
-  ) {
-    final aboveBox = screenHeight - feet - art - bubbleHit / 2;
-    final belowBar =
-        layout.insets.top + SceneLayout.topBarClearance + bubbleHit / 2;
-    return aboveBox > belowBar ? aboveBox : belowBar;
-  }
+  ) => AnswerBubble.centreBelow(
+    artBottom: screenHeight - feet,
+    screenHeight: screenHeight,
+    insets: layout.insets,
+    size: bubbleSize,
+    hitSize: bubbleHit,
+  );
 
   /// How long A0's Clef takes to slide off as the instruments fly.
   static const Duration clefSlideOff = Duration(milliseconds: 700);

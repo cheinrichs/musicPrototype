@@ -57,6 +57,28 @@ class AnswerBubble extends StatefulWidget {
   /// How long a bubble takes to wake.
   static const Duration wake = Duration(milliseconds: 450);
 
+  /// Where a bubble's centre sits, in every game: just BELOW what it
+  /// answers for (Cooper, 2026-12-04: "try the bubbles below all the
+  /// instruments... in front of the stump art"), its art's top [gap] under
+  /// [artBottom], and never down into the round dots or the home indicator.
+  ///
+  /// ⚠️ Card 231 still holds: a bubble is placed by the ART above it (its
+  /// own instrument's, or the cards'), never by the answer.
+  static double centreBelow({
+    required double artBottom,
+    required double screenHeight,
+    required EdgeInsets insets,
+    required double size,
+    required double hitSize,
+  }) {
+    const gap = 4.0;
+    // Clear of the round dots: their row and a margin over it.
+    const dotsRoom = 36.0;
+    final below = artBottom + gap + size / 2;
+    final floor = screenHeight - insets.bottom - dotsRoom - hitSize / 2;
+    return math.min(below, floor);
+  }
+
   /// How a sleeping bubble differs from an awake one.
   static const double asleepOpacity = 0.5;
   static const double asleepScale = 0.8;

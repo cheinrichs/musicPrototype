@@ -4,6 +4,7 @@ import 'package:flutter/painting.dart';
 
 import '../../high_low/models/scene_layout.dart';
 import '../../high_low/widgets/character_art.dart';
+import '../../../ui/components/answer_bubble.dart';
 
 /// Where everything sits in the Matching Grove (MATCHING_GROVE_SPEC.md §2,
 /// §5; SAME_OR_DIFFERENT.md A1, A2). Landscape, in logical points.
@@ -131,15 +132,17 @@ class GroveLayout {
   }
 
   /// Explore's bubbles: ONE height for both (nothing may mark one out),
-  /// just above the cards, clear of the top bar.
+  /// just BELOW the cards, in front of the stump (Cooper, 2026-12-04).
   static const double bubbleSize = 38;
   static const double bubbleHit = 60;
 
-  double get bubbleCentreY {
-    final above = cardFootY - cardHeight - bubbleHit / 2;
-    final belowBar = insets.top + SceneLayout.topBarClearance + bubbleHit / 2;
-    return math.max(above, belowBar);
-  }
+  double get bubbleCentreY => AnswerBubble.centreBelow(
+    artBottom: cardFootY,
+    screenHeight: screen.height,
+    insets: insets,
+    size: bubbleSize,
+    hitSize: bubbleHit,
+  );
 
   Offset bubbleCentre(int stump) => Offset(stumpX(stump), bubbleCentreY);
 

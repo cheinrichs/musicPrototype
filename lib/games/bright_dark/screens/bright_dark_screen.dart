@@ -371,15 +371,24 @@ class _BrightDarkScreenState extends State<BrightDarkScreen> {
   static const double bubbleSize = 38;
   static const double bubbleHit = 60;
 
-  /// Identical bubbles, each just above its own instrument — never placed
-  /// by the answer (card 231).
+  /// Identical bubbles, each just BELOW its own instrument (Cooper,
+  /// 2026-12-04) — never placed by the answer (card 231).
   Widget _buildBubble(
     BrightDarkLayout layout,
     BrightDarkRound round,
     int slot,
   ) {
     final r = layout.slotRect(slot, round.slots.length);
-    final c = Offset(r.center.dx, r.top - bubbleHit * 0.3);
+    final c = Offset(
+      r.center.dx,
+      AnswerBubble.centreBelow(
+        artBottom: r.bottom,
+        screenHeight: layout.screen.height,
+        insets: layout.insets,
+        size: bubbleSize,
+        hitSize: bubbleHit,
+      ),
+    );
     return Positioned(
       key: ValueKey('bd-bubble-$slot'),
       left: c.dx - bubbleHit / 2,

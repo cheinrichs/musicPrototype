@@ -1372,11 +1372,11 @@ void main() {
       await tester.pump(const Duration(seconds: 10));
     });
 
-    testWidgets('EACH BUBBLE SITS JUST ABOVE ITS OWN INSTRUMENT\'S ART '
-        '(Cooper, 2026-12-02: far too high over squat xylophones); swapping '
-        'which side is high never moves a bubble — position follows the art, '
-        'never the answer (card 231)', (tester) async {
-      Future<(Rect, Rect, double, double)> round(
+    testWidgets('EACH BUBBLE SITS JUST BELOW ITS OWN INSTRUMENT, in front of '
+        'its stump (Cooper, 2026-12-04); swapping which side is high never '
+        'moves a bubble — position follows the art, never the answer (card '
+        '231)', (tester) async {
+      Future<(Rect, Rect, Rect, Rect)> round(
         HighLowInstrument a,
         HighLowInstrument b, {
         bool leftHigh = false,
@@ -1396,30 +1396,33 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
         final b0 = tester.getRect(find.byKey(const ValueKey('bubble-0')));
         final b1 = tester.getRect(find.byKey(const ValueKey('bubble-1')));
-        double artTop(int side, HighLowInstrument i) {
-          final box = tester.getRect(find.byKey(ValueKey('$side-${i.name}')));
-          return box.bottom -
-              box.height * i.looksFor(2)[side == 0 ? 0 : 1].heightFraction;
-        }
-
-        final tops = (artTop(0, a), artTop(1, b));
+        final i0 = tester.getRect(find.byKey(ValueKey('0-${a.name}')));
+        final i1 = tester.getRect(find.byKey(ValueKey('1-${b.name}')));
         state.dispose();
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(seconds: 10));
-        return (b0, b1, tops.$1, tops.$2);
+        return (b0, b1, i0, i1);
       }
 
-      final (x0, _, xTop, _) = await round(
+      final (x0, v1, xBox, vBox) = await round(
         HighLowInstrument.xylophone,
         HighLowInstrument.violin,
       );
-      final (_, v1, _, vTop) = await round(
-        HighLowInstrument.xylophone,
-        HighLowInstrument.violin,
+      // The bubble art (38 of the 60 pt square) starts just under the feet.
+      const inset = (60 - 38) / 2; // the 60 pt square around the 38 pt art
+      for (final (bubble, box, name) in [
+        (x0, xBox, 'xylophone'),
+        (v1, vBox, 'violin'),
+      ]) {
+        expect(bubble.top + inset, greaterThan(box.bottom), reason: name);
+        expect(bubble.top + inset, lessThan(box.bottom + 10), reason: name);
+        expect(bubble.center.dx, closeTo(box.center.dx, 4), reason: name);
+      }
+      expect(
+        x0.bottom,
+        lessThan(roomyViewport.height - 30),
+        reason: 'clear of the round dots',
       );
-      expect(x0.bottom, closeTo(xTop, 0.5), reason: 'over the xylophone');
-      expect(v1.bottom, closeTo(vTop, 0.5), reason: 'over the violin');
-      expect(x0.top - v1.top, greaterThan(30), reason: 'the short one lower');
       final (s0, s1, _, _) = await round(
         HighLowInstrument.xylophone,
         HighLowInstrument.violin,

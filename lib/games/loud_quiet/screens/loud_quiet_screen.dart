@@ -280,8 +280,8 @@ class _LoudQuietScreenState extends State<LoudQuietScreen> {
             rect: ContinueBar.rectFor(layout.screen, layout.insets),
             child: ContinueBar(onTap: _game.tapArrow),
           ),
-        // Explore's bubbles (card 231), identical, one just above each
-        // instrument's art — never placed by the answer: nothing about a
+        // Explore's bubbles (card 231), identical, one just below each
+        // instrument's art, in front of its stump — never placed by the answer: nothing about a
         // bubble may tell the loud one from the quiet. Over everything, to be
         // tapped.
         if (round != null && _game.agencyStage == AgencyStage.explore)
@@ -297,14 +297,10 @@ class _LoudQuietScreenState extends State<LoudQuietScreen> {
   static const double bubbleSize = 38;
   static const double bubbleHit = 60;
 
-  /// The bubbles' one shared height: just above the tallest instrument of
-  /// the round (both sides are the same instrument at Explore, so this
-  /// never differs by side), and clear of the top bar.
-  /// [side]'s bubble: just above its own instrument's ART, not its box — a
-  /// wide instrument stands on the box's bottom, shorter than the box. Every
-  /// side of a round here is the same instrument, so the bubbles are level
-  /// anyway; per-instrument anchoring is safe because art height never
-  /// follows the answer (see `HighLowScreen.bubbleCentreY`).
+  /// [side]'s bubble: just below its own instrument's feet, in front of the
+  /// stump (Cooper, 2026-12-04). Every side of a round here is the same
+  /// instrument on the same ground, so the bubbles are level; nothing about
+  /// a bubble follows the answer (see `HighLowScreen.bubbleCentreY`).
   double _bubbleCentreY(LoudQuietLayout layout, int side) {
     final round = _game.currentRound!;
     final instrument = round.instrumentOf(side);
@@ -312,14 +308,14 @@ class _LoudQuietScreenState extends State<LoudQuietScreen> {
         layout.instrumentSize *
         LoudQuietLayout.scaleOf(instrument, layout.instrumentCount);
     final feet = layout.screen.height - layout.groundY;
-    final art =
-        box *
-        HighLowInstrument.looksForRound(round.instruments)[side].heightFraction;
-    final top = feet - box * instrument.floatFraction - art;
-    final aboveBox = top - bubbleHit / 2;
-    final belowBar =
-        layout.insets.top + SceneLayout.topBarClearance + bubbleHit / 2;
-    return aboveBox > belowBar ? aboveBox : belowBar;
+    // Just BELOW the art, in front of the stump (Cooper, 2026-12-04).
+    return AnswerBubble.centreBelow(
+      artBottom: feet - box * instrument.floatFraction,
+      screenHeight: layout.screen.height,
+      insets: layout.insets,
+      size: bubbleSize,
+      hitSize: bubbleHit,
+    );
   }
 
   Widget _buildBubble(LoudQuietLayout layout, int side, double centreY) {
