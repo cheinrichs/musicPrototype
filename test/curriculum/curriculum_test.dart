@@ -64,8 +64,8 @@ void main() {
       games: builtGames,
     );
 
-    test('WORKS WITH NO PREREQUISITES AT ALL (card 219): both built games '
-        'are eligible at every agency, at tier 1', () {
+    test('WORKS WITH NO PREREQUISITES AT ALL (card 219): every built game '
+        'is eligible at every agency, at tier 1', () {
       const eligibility = Eligibility([]);
       final full = Eligibility(rows);
       expect(eligibility.prerequisites, isEmpty);
@@ -73,6 +73,8 @@ void main() {
         expect(full.pool(games: builtGames, agency: agency).map((g) => g.id), [
           'high_low',
           'loud_quiet',
+          'same_different',
+          'bright_dark',
         ]);
       }
     });
@@ -97,7 +99,11 @@ void main() {
         agency: AgencyStage.explore,
         tierOf: (g) => g.id == 'high_low' ? 5 : 1,
       );
-      expect(pool.map((g) => g.id), ['loud_quiet']);
+      expect(pool.map((g) => g.id), [
+        'loud_quiet',
+        'same_different',
+        'bright_dark',
+      ]);
     });
 
     test('prerequisites, once someone adds one, gate on completed '
@@ -143,7 +149,8 @@ void main() {
     final replaced = parseCsvTable(
       csv,
     ).where((r) => builtGames.any((g) => g.name == r['Skill'])).length;
-    // High vs Low's eight tiers and Loud or Quiet's ten.
-    expect(rows.length, sheetRows - replaced + 8 + 10);
+    // High vs Low's eight tiers, Loud or Quiet's ten, Same vs Different's
+    // six and Bright & Dark's four.
+    expect(rows.length, sheetRows - replaced + 8 + 10 + 6 + 4);
   });
 }

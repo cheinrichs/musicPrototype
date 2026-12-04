@@ -6,7 +6,11 @@ import 'package:ear_trainer/app/state/dev_settings_state.dart';
 import 'package:ear_trainer/app/state/profile_state.dart';
 import 'package:ear_trainer/app/state/progress_state.dart';
 import 'package:ear_trainer/curriculum/curriculum.dart';
+import 'package:ear_trainer/games/bright_dark/models/bright_dark_round.dart';
 import 'package:ear_trainer/games/game_catalogue.dart';
+import 'package:ear_trainer/games/game_levels.dart';
+import 'package:ear_trainer/games/matching_grove/models/grove_round.dart';
+import 'package:ear_trainer/journey/journey_state.dart';
 import 'package:ear_trainer/games/game_session.dart';
 import 'package:ear_trainer/games/high_low/models/round_instrumentation.dart';
 import 'package:ear_trainer/games/high_low/services/agency_advancement.dart';
@@ -498,5 +502,16 @@ void main() {
 
   test('the catalogue opens exactly the built games', () {
     expect(gameScreens.keys.toSet(), {for (final g in builtGames) g.id});
+  });
+
+  test('EVERY BUILT GAME IS IN THE JOURNEY (Cooper, 2026-12-04), and each '
+      'one\'s curriculum ladder is its own tier count', () {
+    expect(JourneyState.games.toSet(), gameScreens.keys.toSet());
+    int tiers(String id) => builtGames.firstWhere((g) => g.id == id).tierCount;
+    expect(tiers(GameLevels.sameDifferent), GroveTier.values.length);
+    expect(tiers(GameLevels.brightDark), BrightDarkTier.values.length);
+    for (final id in [GameLevels.sameDifferent, GameLevels.brightDark]) {
+      expect(GameLevels.ceilingOf(id), tiers(id) - 1);
+    }
   });
 }

@@ -46,9 +46,15 @@ class JourneyState extends ChangeNotifier {
   /// chest should sit on the stone, and it should be every 6th stone").
   static const int milestoneEvery = 6;
 
-  /// The games a stone draws from — the two built ones. Never the same
-  /// game twice in a row.
-  static const List<String> games = ['high_low', 'loud_quiet'];
+  /// The games a stone draws from: every built game (Cooper, 2026-12-04:
+  /// "all games in dev should be added to the journey map"). Never the
+  /// same game twice in a row.
+  static const List<String> games = [
+    'high_low',
+    'loud_quiet',
+    'same_different',
+    'bright_dark',
+  ];
 
   final Map<String, _Progress> _byProfile = {};
   String _profile = '';

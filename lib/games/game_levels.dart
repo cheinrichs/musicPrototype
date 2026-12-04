@@ -4,6 +4,8 @@
 ///
 /// - High vs Low: [ConceptTier] T1–T8, level 0–7.
 /// - Loud or Quiet: its [DynamicLadder] steps, level 0–9.
+/// - Same or Different: [GroveTier] T1–T6, level 0–5.
+/// - Bright & Dark: [BrightDarkTier] T1–T4, level 0–3.
 ///
 /// A child's levels live on their profile (`Profile.levels`); a game they
 /// have not been moved in is level 0. Nothing is inferred from history:
@@ -12,11 +14,19 @@ library;
 
 import '../models/agency_stage.dart';
 import '../models/concept_tier.dart';
+import 'bright_dark/models/bright_dark_round.dart';
 import 'loud_quiet/models/dynamic_ladder.dart';
+import 'matching_grove/models/grove_round.dart';
 
 abstract final class GameLevels {
   static const String highLow = 'high_low';
   static const String loudQuiet = 'loud_quiet';
+
+  /// Same or Different (the Matching Grove): its six tiers, level 0–5.
+  static const String sameDifferent = 'same_different';
+
+  /// Bright & Dark: its four tiers, level 0–3.
+  static const String brightDark = 'bright_dark';
 
   /// The highest level play may move a child to in [gameId].
   ///
@@ -29,6 +39,10 @@ abstract final class GameLevels {
     // T10, the whole ladder: Cooper heard 6 and 4 dB in a noisy room
     // (2026-12-04) and opened the harder tiers to the children.
     loudQuiet => 9,
+    // Joined the Journey 2026-12-04, with their whole ladders: every tier
+    // plays at every agency.
+    sameDifferent => GroveTier.values.length - 1,
+    brightDark => BrightDarkTier.values.length - 1,
     _ => 0,
   };
 
@@ -42,6 +56,7 @@ abstract final class GameLevels {
     final reachable = switch (gameId) {
       highLow => ConceptTier.highestReachableAt(agency).index,
       loudQuiet => DynamicLadder.standard.highestContiguousAt(agency),
+      sameDifferent || brightDark => ceiling,
       _ => 0,
     };
     return reachable < ceiling ? reachable : ceiling;
@@ -62,7 +77,7 @@ abstract final class GameLevels {
   /// How a level reads to an adult: "T2" for High vs Low, "step 3" for
   /// Loud or Quiet.
   static String label(String gameId, int level) => switch (gameId) {
-    highLow => 'T${level + 1}',
+    highLow || sameDifferent || brightDark => 'T${level + 1}',
     _ => 'step ${level + 1}',
   };
 }

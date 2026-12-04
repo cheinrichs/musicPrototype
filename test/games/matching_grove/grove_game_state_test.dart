@@ -181,7 +181,11 @@ void main() {
     expect(game.flownStump, answer, reason: 'the pair flies up');
     expect(audio.sfx, isEmpty, reason: 'the chime waits for the rows');
     final r = game.records.single;
-    expect(r.firstResponseCorrect, isFalse);
+    expect(
+      r.firstResponseCorrect,
+      isNull,
+      reason: 'face up: an answer by eye is no evidence about hearing',
+    );
     expect(r.wrongTapCount, 3);
     expect(r.notesHeardBeforeFirstResponse, isTrue);
     await tester.pump(GroveGameState.answerFlight);
@@ -324,5 +328,17 @@ void main() {
       expect(r.pairVariant(other, 0) == r.pairVariant(other, 1), isFalse);
       game.dispose();
     }
+  });
+
+  testWidgets('IN A STONE, Skip ends the part: the round logged as a skip, '
+      'the set complete, no reward chime (card 224)', (tester) async {
+    final audio = _FakeGrove();
+    final game = _game(audio, stage: AgencyStage.decide)..startGame();
+    await tester.pump(_comparison);
+    game.escape(endSet: true);
+    expect(game.status, GameStatus.completed);
+    expect(game.records.single.skipped, isTrue);
+    expect(audio.sfx, isEmpty);
+    game.dispose();
   });
 }

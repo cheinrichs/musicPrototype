@@ -39,8 +39,10 @@ import '../models/bright_dark_round.dart';
 /// graceful absence). The shared "Hmm" on a pattern (two wrong in a row,
 /// never one) and A1's stall nudge are recorded and play.
 ///
-/// ⚠️ NOT COUNTED YET, as the Grove: a set never reaches `GameSession`, so
-/// it never moves a child's agency or level. It is Cooper's play-test.
+/// **Counted** (Cooper, 2026-12-04: "all games in dev should be added to
+/// the journey map"): a Journey stone draws it, and its sets reach
+/// `GameSession` like every game's. Cooper's level picker is the dev
+/// profile's door only.
 class BrightDarkGameState extends ChangeNotifier {
   BrightDarkGameState({
     BrightDarkAudio? audio,
@@ -628,12 +630,19 @@ class BrightDarkGameState extends ChangeNotifier {
   }
 
   /// The adult's Skip: logged as a skip, never scored.
-  void escape() {
+  ///
+  /// [endSet]: in a Journey stone Skip ends this game's part; its unplayed
+  /// rounds go to the back of the stone (card 224), as the other games.
+  void escape({bool endSet = false}) {
     if (_status == GameStatus.completed) return;
     _audio.stop();
     _audio.stopSpeaking();
     if (!_recorded) _record(skipped: true);
-    _advance();
+    if (endSet) {
+      _finish(reward: false);
+    } else {
+      _advance();
+    }
   }
 
   /// The child left with the close: its own event, never scored.
@@ -671,14 +680,18 @@ class BrightDarkGameState extends ChangeNotifier {
       _index++;
       _startRound();
     } else {
-      ++_token;
-      _cancelTimers();
-      _audio.stop();
-      _release();
-      _status = GameStatus.completed;
-      _audio.playSfx(SfxType.reward);
-      notifyListeners();
+      _finish(reward: true);
     }
+  }
+
+  void _finish({required bool reward}) {
+    ++_token;
+    _cancelTimers();
+    _audio.stop();
+    _release();
+    _status = GameStatus.completed;
+    if (reward) _audio.playSfx(SfxType.reward);
+    notifyListeners();
   }
 
   void _release() {

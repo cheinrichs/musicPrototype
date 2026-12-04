@@ -46,8 +46,11 @@ import '../models/grove_round.dart';
 /// Tapping a melody card (or its grove) hears that melody again, and never
 /// turns it over or makes another card. Tapping a character hears both.
 ///
-/// ⚠️ NOT COUNTED YET: a Grove set does not reach `GameSession`, so it never
-/// moves a child's agency or level. It is Cooper's play-test.
+/// **Counted** (Cooper, 2026-12-04: "all games in dev should be added to
+/// the journey map"): a Journey stone draws it, and its sets reach
+/// `GameSession` like every game's. Explore's face-up answers are not tier
+/// evidence ([melodyFaceUpBeforeAnswer]). Cooper's level picker is the dev
+/// profile's door only.
 class GroveGameState extends ChangeNotifier {
   GroveGameState({
     GroveAudio? audio,
@@ -174,6 +177,14 @@ class GroveGameState extends ChangeNotifier {
     AgencyStage.observe => true,
     AgencyStage.explore => exploreFaceUp || _revealed,
     AgencyStage.decide => _revealed,
+  };
+
+  /// Whether this level shows the melody cards before the child answers,
+  /// so an answer may be by eye: never evidence about hearing.
+  bool get melodyFaceUpBeforeAnswer => switch (agencyStage) {
+    AgencyStage.observe => true,
+    AgencyStage.explore => exploreFaceUp,
+    AgencyStage.decide => false,
   };
 
   /// Whether the cards were face down and a right answer turned them.
@@ -546,12 +557,18 @@ class GroveGameState extends ChangeNotifier {
     _advance();
   }
 
-  /// The adult's Skip: logged as a skip, never scored.
-  void escape() {
+  /// The adult's Skip: logged as a skip, never scored. [endSet]: in a
+  /// Journey stone Skip ends this game's part; its unplayed rounds go to
+  /// the back of the stone (card 224), as the other games.
+  void escape({bool endSet = false}) {
     if (_status == GameStatus.completed) return;
     _audio.stop();
     if (!_recorded) _record(skipped: true);
-    _advance();
+    if (endSet) {
+      _finish(reward: false);
+    } else {
+      _advance();
+    }
   }
 
   /// The child left with the close: its own event, never scored.
@@ -574,8 +591,9 @@ class GroveGameState extends ChangeNotifier {
       RoundInstrumentation(
         promptNumber: _index + 1,
         waitedForPlaythrough: _waitedForPlaythrough,
-        firstResponseCorrect:
-            agencyStage == AgencyStage.observe || _firstResponse == null
+        // Not hearing evidence where the answer can be SEEN: Observe, and
+        // Explore while its melody cards are face up ([exploreFaceUp]).
+        firstResponseCorrect: melodyFaceUpBeforeAnswer || _firstResponse == null
             ? null
             : _firstResponse == answer,
         notesHeardBeforeFirstResponse: _heardBeforeFirst,
@@ -594,14 +612,19 @@ class GroveGameState extends ChangeNotifier {
       _index++;
       _startRound();
     } else {
-      ++_token;
-      _timer?.cancel();
-      _audio.stop();
-      _release();
-      _status = GameStatus.completed;
-      _audio.playSfx(SfxType.reward);
-      notifyListeners();
+      _finish(reward: true);
     }
+  }
+
+  void _finish({required bool reward}) {
+    ++_token;
+    _timer?.cancel();
+    _sceneTimer?.cancel();
+    _audio.stop();
+    _release();
+    _status = GameStatus.completed;
+    if (reward) _audio.playSfx(SfxType.reward);
+    notifyListeners();
   }
 
   bool _disposed = false;

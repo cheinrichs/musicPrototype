@@ -4,9 +4,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../../../app/art_registry.dart';
+import '../../../app/config.dart';
 import '../../../app/router.dart';
+import '../../../app/state/profile_state.dart';
 import '../../../models/agency_stage.dart';
 import '../../../models/game_status.dart';
 import '../../../ui/components/answer_bubble.dart';
@@ -16,6 +19,8 @@ import '../../../ui/components/drop_snap.dart';
 import '../../../ui/components/game_screen_layout.dart';
 import '../../../ui/components/round_set_end.dart';
 import '../../../ui/theme/theme.dart';
+import '../../game_levels.dart';
+import '../../game_session.dart';
 import '../../high_low/models/high_low_instrument.dart';
 import '../../high_low/ordering/ordering_slot.dart';
 import '../../high_low/widgets/character_art.dart';
@@ -35,7 +40,15 @@ class GroveScreen extends StatefulWidget {
   /// Show the level picker even with an injected game (tests of the picker).
   final bool showPicker;
 
-  const GroveScreen({super.key, this.gameState, this.showPicker = false});
+  /// How a stone (or a child's library tile) opens it; see [GameEntry].
+  final GameEntry? entry;
+
+  const GroveScreen({
+    super.key,
+    this.gameState,
+    this.showPicker = false,
+    this.entry,
+  });
 
   @override
   State<GroveScreen> createState() => _GroveScreenState();
@@ -53,29 +66,89 @@ class _GroveScreenState extends State<GroveScreen> {
   void initState() {
     super.initState();
     _ownsGame = widget.gameState == null;
-    _game = widget.gameState ?? GroveGameState();
+    _game =
+        widget.gameState ?? GroveGameState(totalPrompts: widget.entry?.rounds);
     _game.addListener(_onChanged);
-    // A test's injected game starts at once; Cooper picks a level first.
-    if (!_ownsGame && !widget.showPicker) {
-      _choosing = false;
+    _choosing = _pickerFor();
+    if (!_choosing) {
+      if (_ownsGame) {
+        final entry =
+            widget.entry ??
+            GameEntry.forActiveChild(context, gameId: GameLevels.sameDifferent);
+        _game
+          ..agencyStage = entry.agency
+          ..tier =
+              GroveTier.values[GameLevels.clamp(
+                GameLevels.sameDifferent,
+                entry.level ?? 0,
+              )];
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) => _game.startGame());
     }
   }
+
+  /// Started from Cooper's picker: a play-test, never recorded.
+  bool _picked = false;
 
   void _start(AgencyStage stage, GroveTier tier) {
     _game
       ..agencyStage = stage
       ..tier = tier;
+    _picked = true;
     setState(() => _choosing = false);
     _game.startGame();
   }
 
+  /// Cooper's level picker: the dev profile's door from the library only.
+  /// A stone, or a child's library tile, opens straight into the child's
+  /// own level.
+  bool _pickerFor() {
+    if (widget.entry != null) return false;
+    if (widget.gameState != null) return widget.showPicker;
+    ProfileState? profiles;
+    try {
+      profiles = context.read<ProfileState>();
+    } on ProviderNotFoundException {
+      profiles = null;
+    }
+    return profiles?.canUseDevTools ?? devToolsEnabled;
+  }
+
+  /// The round dots: the game's own set, or the stone it is part of.
+  (int, int) get _dots {
+    final done = _game.status == GameStatus.completed
+        ? _game.records.length
+        : _game.currentPromptIndex;
+    return (widget.entry?.progress ?? const ProgressSource.ownSet()).dots(
+      roundsDone: done,
+      rounds: _game.totalPrompts,
+      skipped: _game.records.where((r) => r.skipped).length,
+    );
+  }
+
   void _onChanged() {
-    // Not counted (see GroveGameState): the set simply ends.
     if (_game.status == GameStatus.completed && _setEndTimer == null) {
-      _setEndTimer = Timer(RoundSetEnd.beat, () {
-        if (mounted) RoundSetEnd.leave(context);
-      });
+      final report = SetReport(
+        gameType: GameLevels.sameDifferent,
+        agency: _game.agencyStage,
+        rounds: _game.records,
+        correctCount: _game.correctCount,
+        level: _game.tier.index,
+      );
+      // Hosted (a stone): the report goes back to the host. Only once.
+      final onFinished = widget.entry?.onFinished;
+      if (onFinished != null) {
+        _setEndTimer = Timer(Duration.zero, () {
+          if (mounted) onFinished(report);
+        });
+      } else {
+        // Cooper's picker sets are his play-test: not recorded against
+        // the dev profile's levels.
+        if (!_picked) GameSession.recordFinishedSet(context, report);
+        _setEndTimer = Timer(RoundSetEnd.beat, () {
+          if (mounted) RoundSetEnd.leave(context);
+        });
+      }
     }
     setState(() {});
   }
@@ -96,12 +169,7 @@ class _GroveScreenState extends State<GroveScreen> {
       insets: MediaQuery.paddingOf(context),
     );
     return GameScreenLayout(
-      dots: (
-        _game.status == GameStatus.completed
-            ? _game.totalPrompts
-            : _game.currentPromptIndex,
-        _game.totalPrompts,
-      ),
+      dots: _dots,
 
       background: Stack(
         fit: StackFit.expand,
@@ -133,11 +201,13 @@ class _GroveScreenState extends State<GroveScreen> {
       header: HighLowHeader(
         onClose: () {
           _game.leaveSet();
+          final onLeave = widget.entry?.onLeave;
+          if (onLeave != null) return onLeave();
           context.go(AppRoutes.home);
         },
         captionText: _game.captionText,
         skipEnabled: _game.status != GameStatus.completed,
-        onSkip: _game.escape,
+        onSkip: () => _game.escape(endSet: widget.entry?.hosted ?? false),
       ),
       body: const SizedBox.shrink(),
       scrollableBody: false,

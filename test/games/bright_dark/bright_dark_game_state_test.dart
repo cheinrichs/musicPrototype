@@ -214,4 +214,18 @@ void main() {
       g.dispose();
     });
   });
+
+  test('IN A STONE, Skip ends the part: one skip logged, the set complete, '
+      'no reward chime (card 224)', () {
+    fakeAsync((async) {
+      final audio = _FakeAudio();
+      final g = _game(audio, AgencyStage.decide, rounds: 3)..startGame();
+      _listen(async);
+      g.escape(endSet: true);
+      expect(g.status, GameStatus.completed);
+      expect(g.records.single.skipped, isTrue);
+      expect(audio.sfx, isNot(contains(SfxType.reward)));
+      g.dispose();
+    });
+  });
 }

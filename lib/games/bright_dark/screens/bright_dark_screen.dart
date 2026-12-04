@@ -2,8 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
+import '../../../app/config.dart';
 import '../../../app/router.dart';
+import '../../../app/state/profile_state.dart';
 import '../../../models/agency_stage.dart';
 import '../../../models/game_status.dart';
 import '../../../ui/components/answer_bubble.dart';
@@ -12,6 +15,8 @@ import '../../../ui/components/drifting_notes.dart';
 import '../../../ui/components/game_screen_layout.dart';
 import '../../../ui/components/round_set_end.dart';
 import '../../../ui/theme/theme.dart';
+import '../../game_levels.dart';
+import '../../game_session.dart';
 import '../../high_low/ordering/ordering_slot.dart';
 import '../../high_low/widgets/character_art.dart';
 import '../../high_low/widgets/high_low_header.dart';
@@ -29,7 +34,18 @@ class BrightDarkScreen extends StatefulWidget {
   /// Injected by tests; the screen makes its own otherwise.
   final BrightDarkGameState? gameState;
 
-  const BrightDarkScreen({super.key, this.gameState});
+  /// Show the level picker even with an injected game (tests of the picker).
+  final bool showPicker;
+
+  /// How a stone (or a child's library tile) opens it; see [GameEntry].
+  final GameEntry? entry;
+
+  const BrightDarkScreen({
+    super.key,
+    this.gameState,
+    this.showPicker = false,
+    this.entry,
+  });
 
   @override
   State<BrightDarkScreen> createState() => _BrightDarkScreenState();
@@ -51,28 +67,90 @@ class _BrightDarkScreenState extends State<BrightDarkScreen> {
   void initState() {
     super.initState();
     _ownsGame = widget.gameState == null;
-    _game = widget.gameState ?? BrightDarkGameState();
+    _game =
+        widget.gameState ??
+        BrightDarkGameState(totalPrompts: widget.entry?.rounds);
     _game.addListener(_onChanged);
-    if (!_ownsGame) {
-      _choosing = false;
+    _choosing = _pickerFor();
+    if (!_choosing) {
+      if (_ownsGame) {
+        final entry =
+            widget.entry ??
+            GameEntry.forActiveChild(context, gameId: GameLevels.brightDark);
+        _game
+          ..agencyStage = entry.agency
+          ..tier =
+              BrightDarkTier.values[GameLevels.clamp(
+                GameLevels.brightDark,
+                entry.level ?? 0,
+              )];
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) => _game.startGame());
     }
   }
+
+  /// Started from Cooper's picker: a play-test, never recorded.
+  bool _picked = false;
 
   void _start(AgencyStage stage, BrightDarkTier tier) {
     _game
       ..agencyStage = stage
       ..tier = tier;
+    _picked = true;
     setState(() => _choosing = false);
     _game.startGame();
   }
 
+  /// Cooper's level picker: the dev profile's door from the library only.
+  /// A stone, or a child's library tile, opens straight into the child's
+  /// own level.
+  bool _pickerFor() {
+    if (widget.entry != null) return false;
+    if (widget.gameState != null) return widget.showPicker;
+    ProfileState? profiles;
+    try {
+      profiles = context.read<ProfileState>();
+    } on ProviderNotFoundException {
+      profiles = null;
+    }
+    return profiles?.canUseDevTools ?? devToolsEnabled;
+  }
+
+  /// The round dots: the game's own set, or the stone it is part of.
+  (int, int) get _dots {
+    final done = _game.status == GameStatus.completed
+        ? _game.records.length
+        : _game.currentPromptIndex;
+    return (widget.entry?.progress ?? const ProgressSource.ownSet()).dots(
+      roundsDone: done,
+      rounds: _game.totalPrompts,
+      skipped: _game.records.where((r) => r.skipped).length,
+    );
+  }
+
   void _onChanged() {
-    // Not counted (see BrightDarkGameState): the set simply ends.
     if (_game.status == GameStatus.completed && _setEndTimer == null) {
-      _setEndTimer = Timer(RoundSetEnd.beat, () {
-        if (mounted) RoundSetEnd.leave(context);
-      });
+      final report = SetReport(
+        gameType: GameLevels.brightDark,
+        agency: _game.agencyStage,
+        rounds: _game.records,
+        correctCount: _game.correctCount,
+        level: _game.tier.index,
+      );
+      // Hosted (a stone): the report goes back to the host. Only once.
+      final onFinished = widget.entry?.onFinished;
+      if (onFinished != null) {
+        _setEndTimer = Timer(Duration.zero, () {
+          if (mounted) onFinished(report);
+        });
+      } else {
+        // Cooper's picker sets are his play-test: not recorded against
+        // the dev profile's levels.
+        if (!_picked) GameSession.recordFinishedSet(context, report);
+        _setEndTimer = Timer(RoundSetEnd.beat, () {
+          if (mounted) RoundSetEnd.leave(context);
+        });
+      }
     }
     setState(() {});
   }
@@ -93,12 +171,7 @@ class _BrightDarkScreenState extends State<BrightDarkScreen> {
       insets: MediaQuery.paddingOf(context),
     );
     return GameScreenLayout(
-      dots: (
-        _game.status == GameStatus.completed
-            ? _game.totalPrompts
-            : _game.currentPromptIndex,
-        _game.totalPrompts,
-      ),
+      dots: _dots,
 
       background: Stack(
         fit: StackFit.expand,
@@ -113,12 +186,14 @@ class _BrightDarkScreenState extends State<BrightDarkScreen> {
       header: HighLowHeader(
         onClose: () {
           _game.leaveSet();
+          final onLeave = widget.entry?.onLeave;
+          if (onLeave != null) return onLeave();
           context.go(AppRoutes.home);
         },
         captionText: _game.captionText,
         guidanceText: _game.guidanceText,
         skipEnabled: _game.status != GameStatus.completed,
-        onSkip: _game.escape,
+        onSkip: () => _game.escape(endSet: widget.entry?.hosted ?? false),
       ),
       body: const SizedBox.shrink(),
       scrollableBody: false,

@@ -84,6 +84,22 @@ final List<CurriculumGame> builtGames = [
     skillNode: 'Sound Awareness',
     tierMinAgency: _dynamicLadder,
   ),
+  // Joined the Journey 2026-12-04 (Cooper: "all games in dev should be
+  // added to the journey map"). Every tier plays at every agency. Tier
+  // counts as literals (GroveTier: 6, BrightDarkTier: 4) so this file stays
+  // free of Flutter for the generator; game_session_test checks they agree.
+  CurriculumGame(
+    id: 'same_different',
+    name: 'Same vs Different',
+    skillNode: 'Sound Awareness',
+    tierMinAgency: List.filled(6, AgencyStage.observe),
+  ),
+  CurriculumGame(
+    id: 'bright_dark',
+    name: 'Chord Color Feel',
+    skillNode: 'Harmony & Chord Feel',
+    tierMinAgency: List.filled(4, AgencyStage.observe),
+  ),
 ];
 
 /// One row of the requirements table: at [tier] of [game], who can play it.

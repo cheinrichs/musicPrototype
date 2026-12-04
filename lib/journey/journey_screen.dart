@@ -16,7 +16,10 @@ import '../audio/sfx_type.dart';
 import '../audio/sound_registry.dart';
 import '../games/game_catalogue.dart';
 import '../games/game_session.dart';
+import '../games/bright_dark/models/bright_dark_layout.dart';
+import '../games/game_levels.dart';
 import '../games/high_low/models/high_low_instrument.dart';
+import '../games/matching_grove/models/grove_layout.dart';
 import '../games/high_low/models/round_instrumentation.dart';
 import '../games/high_low/models/scene_layout.dart';
 import '../games/high_low/widgets/character_art.dart';
@@ -1276,6 +1279,28 @@ class _JourneyScreenState extends State<JourneyScreen> {
   ) {
     // Where the game had her: higher and bigger at Explore and Decide.
     final askerOnly = _agency != AgencyStage.observe;
+    if (_lastGame == GameLevels.sameDifferent) {
+      final l = GroveLayout(g.size, insets: g.padding);
+      return (
+        left: l.piperCentreX - l.piperWidth / 2,
+        bottom: g.size.height - l.feetY,
+        height: l.piperHeight,
+        right: l.piperCentreX + l.piperWidth / 2,
+      );
+    }
+    if (_lastGame == GameLevels.brightDark) {
+      final l = BrightDarkLayout(g.size, insets: g.padding);
+      final w =
+          CharacterArt.piper.frameSize.width *
+          l.piperHeight /
+          CharacterArt.piper.frameSize.height;
+      return (
+        left: l.piperLeft,
+        bottom: -l.piperHeight * BrightDarkLayout.piperCrop,
+        height: l.piperHeight,
+        right: l.piperLeft + w,
+      );
+    }
     if (_lastGame == 'loud_quiet') {
       final l = LoudQuietLayout(
         g.size,
