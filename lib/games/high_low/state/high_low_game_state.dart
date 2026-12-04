@@ -407,6 +407,13 @@ class HighLowGameState extends ChangeNotifier {
   HighLowInstrument get rightInstrument =>
       currentPrompt?.secondInstrument ?? HighLowInstrument.guitar;
 
+  /// How many instruments this round has (card 233: 3 at T5–T8).
+  int get noteCount => currentPrompt?.noteCount ?? conceptTier.noteCount;
+
+  /// Position [side]'s instrument (0 left; 1 and 2 to its right).
+  HighLowInstrument instrumentAt(int side) =>
+      currentPrompt?.instrumentAt(side) ?? HighLowInstrument.guitar;
+
   HighLowPrompt? get currentPrompt =>
       _prompts.isNotEmpty && _currentPromptIndex < _prompts.length
       ? _prompts[_currentPromptIndex]
@@ -460,7 +467,7 @@ class HighLowGameState extends ChangeNotifier {
   int? get sparkleSide {
     final prompt = currentPrompt;
     if (agencyStage != AgencyStage.explore || prompt == null) return null;
-    return _correctTapCumulative > 0 ? prompt.targetSide : null;
+    return _correctTapCumulative > 0 ? prompt.answerSide : null;
   }
 
   /// How many cumulative correct taps Participate has banked this round
@@ -635,7 +642,11 @@ class HighLowGameState extends ChangeNotifier {
   /// Start a new game.
   void startGame() {
     _setLength = _totalPromptsOverride ?? roundSetLength.lengthFor(agencyStage);
-    final targets = _sequencer.sequence(count: totalPrompts, order: roundOrder);
+    // Three-note rounds only ever ask for the highest (ConceptTier), so
+    // Clef asks every one of them (card 233).
+    final targets = conceptTier.noteCount == 3
+        ? List.filled(totalPrompts, PitchDirection.higher)
+        : _sequencer.sequence(count: totalPrompts, order: roundOrder);
     _prompts = _generator.generatePrompts(
       count: totalPrompts,
       tier: conceptTier,
@@ -887,6 +898,20 @@ class HighLowGameState extends ChangeNotifier {
       return;
     }
 
+    // Three-note rounds (card 233, Decide only): the third, unnarrated.
+    if (prompt.isThreeNote) {
+      _cancelTapRingTimer();
+      _playingIndex = 2;
+      if (!await _presentSide(
+        token,
+        prompt.instrumentAt(2),
+        prompt.midiAt(2),
+        null,
+      )) {
+        return;
+      }
+    }
+
     _bothNotesHeard = true;
     _finishIntro(token);
   }
@@ -1132,7 +1157,7 @@ class HighLowGameState extends ChangeNotifier {
     if (!bubblesActive) return;
     final prompt = currentPrompt;
     if (prompt == null) return;
-    final correct = side == prompt.targetSide;
+    final correct = side == prompt.answerSide;
     // A pop is the child's: it silences whatever was being said (rule 4).
     _audio.stopCurrentClip();
     _firstResponseSide ??= side;
@@ -1153,8 +1178,8 @@ class HighLowGameState extends ChangeNotifier {
         _landingNoteTimer = Timer(bubbleFlight, () {
           _landingNoteTimer = null;
           if (landing != _roundToken) return;
-          final instrument = side == 0 ? leftInstrument : rightInstrument;
-          final midi = side == 0 ? prompt.firstMidi : prompt.secondMidi;
+          final instrument = prompt.instrumentAt(side);
+          final midi = prompt.midiAt(side);
           unawaited(
             _audio.playAssetForScale(instrument.assetPathForMidi(midi)),
           );
@@ -1215,8 +1240,8 @@ class HighLowGameState extends ChangeNotifier {
     _playingIndex = side;
     notifyListeners();
 
-    final instrument = side == 0 ? leftInstrument : rightInstrument;
-    final midi = side == 0 ? prompt.firstMidi : prompt.secondMidi;
+    final instrument = prompt.instrumentAt(side);
+    final midi = prompt.midiAt(side);
     unawaited(_audio.playAssetForScale(instrument.assetPathForMidi(midi)));
 
     // Ring for as long as the scripted cue does, not for however long
@@ -1260,10 +1285,10 @@ class HighLowGameState extends ChangeNotifier {
     _playingIndex = null;
 
     _firstResponseSide ??= side;
-    _firstResponseCorrect ??= side == prompt.targetSide;
+    _firstResponseCorrect ??= side == prompt.answerSide;
     _firstResponseHeardBothNotes ??= _bothNotesHeard;
 
-    if (side == prompt.targetSide) {
+    if (side == prompt.answerSide) {
       _celebrateCorrect(side);
     } else {
       _wrongTapCount++;
@@ -1550,8 +1575,8 @@ class HighLowGameState extends ChangeNotifier {
       final prompt = currentPrompt;
       final landed = _observeFlightPlan![_observeFlightStep];
       if (prompt != null) {
-        final instrument = landed == 0 ? leftInstrument : rightInstrument;
-        final midi = landed == 0 ? prompt.firstMidi : prompt.secondMidi;
+        final instrument = prompt.instrumentAt(landed);
+        final midi = prompt.midiAt(landed);
         unawaited(_audio.playAssetForScale(instrument.assetPathForMidi(midi)));
       }
       _observeFlightStep++;

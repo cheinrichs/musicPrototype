@@ -6,11 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   playableCeilingTests();
-  test('High vs Low is capped at T4 until the three-note layout exists '
-      '(Cooper, 2026-11-22); Loud or Quiet opens all ten tiers (Cooper '
-      'heard 6 and 4 dB in a noisy room, 2026-12-04)', () {
-    expect(GameLevels.ceilingOf(GameLevels.highLow), ConceptTier.t4.index);
-    expect(GameLevels.clamp(GameLevels.highLow, 6), ConceptTier.t4.index);
+  test('High vs Low opens all eight tiers now the three-note layout exists '
+      '(card 233); Loud or Quiet opens all ten (Cooper heard 6 and 4 dB in a '
+      'noisy room, 2026-12-04)', () {
+    expect(GameLevels.ceilingOf(GameLevels.highLow), ConceptTier.t8.index);
+    expect(GameLevels.clamp(GameLevels.highLow, 9), ConceptTier.t8.index);
+    expect(GameLevels.choicesAt(GameLevels.highLow, 4), 3, reason: 'T5');
     expect(GameLevels.ceilingOf(GameLevels.loudQuiet), 9);
     expect(DynamicLadder.standard.length, 10);
     expect(GameLevels.clamp(GameLevels.loudQuiet, -2), 0);
@@ -45,8 +46,8 @@ void playableCeilingTests() {
       );
       expect(
         GameLevels.playableCeiling(GameLevels.highLow, AgencyStage.decide),
-        3,
-        reason: 'the T4 cap',
+        7,
+        reason: 'Decide plays three notes',
       );
     },
   );

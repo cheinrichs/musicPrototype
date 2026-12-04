@@ -20,12 +20,12 @@ abstract final class GameLevels {
 
   /// The highest level play may move a child to in [gameId].
   ///
-  /// ⚠️ HIGH VS LOW CAPS AT T4 (level 3) until the three-note "which is
-  /// highest" layout exists: T5–T8 generate, but the main screen shows a
-  /// "not built" placeholder for them (Cooper, 2026-11-22). Raising the cap
-  /// is this one number once that layout lands.
+  /// High vs Low: T8, the whole ladder, since the three-note "which is
+  /// highest" layout landed (card 233). Only Decide plays T5–T8
+  /// ([playableCeiling]), and demotion there is judged against a third,
+  /// not a half ([choicesAt]).
   static int ceilingOf(String gameId) => switch (gameId) {
-    highLow => 3,
+    highLow => 7,
     // T10, the whole ladder: Cooper heard 6 and 4 dB in a noisy room
     // (2026-12-04) and opened the harder tiers to the children.
     loudQuiet => 9,

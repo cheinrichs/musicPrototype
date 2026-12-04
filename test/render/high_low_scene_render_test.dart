@@ -116,6 +116,60 @@ void main() {
     });
   }
 
+  // Three-note "which is highest" at Decide (card 233): T5 and T7, at rest,
+  // and T5 with the highest landed in the top slot.
+  for (final phone in ['se', 'iphone14']) {
+    for (final (name, tier, answer) in [
+      ('t5', ConceptTier.t5, false),
+      ('t7', ConceptTier.t7, false),
+      ('t5_landed', ConceptTier.t5, true),
+    ]) {
+      testWidgets('${phone}_decide3_$name', skip: _outDir.isEmpty, (
+        tester,
+      ) async {
+        final (size, insets) = _phones[phone]!;
+        tester.view.physicalSize = size * 2;
+        tester.view.devicePixelRatio = 2;
+        tester.view.padding = FakeViewPadding(
+          left: insets.left * 2,
+          right: insets.right * 2,
+          bottom: insets.bottom * 2,
+        );
+        addTearDown(tester.view.reset);
+        final state = HighLowGameState(
+          totalPrompts: 3,
+          agencyStage: AgencyStage.decide,
+          conceptTier: tier,
+          generator: PromptGenerator(random: Random(2)),
+        );
+        final boundary = GlobalKey();
+        await tester.pumpWidget(
+          RepaintBoundary(
+            key: boundary,
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              home: HighLowScreen(gameState: state),
+            ),
+          ),
+        );
+        await tester.pump();
+        for (var i = 0; i < 14; i++) {
+          await tester.pump(const Duration(milliseconds: 1200));
+        }
+        if (answer) {
+          state.dropInstrument(state.currentPrompt!.highestIndex);
+          for (var f = 0; f < 900 ~/ 16; f++) {
+            await tester.pump(const Duration(milliseconds: 16));
+          }
+        }
+        await _capture(tester, boundary, '${phone}_decide3_$name');
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 20));
+        state.dispose();
+      });
+    }
+  }
+
   // Observe's heard-it rings and flight to the tree (Trello card 173): both
   // instruments heard with the arrow up, the first one in the air, the
   // second in the air, and both landed during the hold.

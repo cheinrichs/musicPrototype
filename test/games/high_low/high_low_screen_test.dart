@@ -241,6 +241,73 @@ void main() {
     });
   }
 
+  group('three-note "which is highest" at Decide (card 233)', () {
+    Future<HighLowGameState> pumpThree(WidgetTester tester, Size view) async {
+      tester.view.physicalSize = view;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      final state = HighLowGameState(
+        totalPrompts: 3,
+        agencyStage: AgencyStage.decide,
+        conceptTier: ConceptTier.t5,
+      );
+      await tester.pumpWidget(
+        MaterialApp(home: HighLowScreen(gameState: state, ownsGameState: true)),
+      );
+      await tester.pump();
+      for (var i = 0; i < 14; i++) {
+        await tester.pump(const Duration(milliseconds: 1200));
+        if (i >= 4 && state.status == GameStatus.awaitingInput) break;
+      }
+      return state;
+    }
+
+    for (final entry in {
+      'SE': tightViewport,
+      'iPhone 14': roomyViewport,
+    }.entries) {
+      testWidgets('three instruments, all draggable, one slot at the top, '
+          'Clef asking, on an ${entry.key}', (tester) async {
+        final state = await pumpThree(tester, entry.value);
+        expect(tester.takeException(), isNull);
+        expect(state.currentPrompt!.isThreeNote, isTrue);
+        expect(
+          state.status,
+          GameStatus.awaitingInput,
+          reason:
+              'all three '
+              'played',
+        );
+        expect(find.byType(Draggable<int>).hitTestable(), findsNWidgets(3));
+        expect(find.byKey(const ValueKey('tree-slot')), findsOneWidget);
+        expect(state.targetCharacterIsPiper, isFalse, reason: 'highest');
+      });
+    }
+
+    testWidgets('only the HIGHEST is right; another slides back as a retry', (
+      tester,
+    ) async {
+      final state = await pumpThree(tester, roomyViewport);
+      final highest = state.currentPrompt!.highestIndex;
+      final wrong = (highest + 1) % 3;
+      state.dropInstrument(wrong);
+      await tester.pump();
+      expect(state.dragFeedback, DragFeedback.retry);
+      expect(state.results, isEmpty);
+      await tester.pump(const Duration(seconds: 8));
+      state.dropInstrument(highest);
+      await tester.pump();
+      expect(state.dragFeedback, DragFeedback.correct);
+      expect(state.results, hasLength(1));
+      expect(state.instrumentation.single.firstResponseCorrect, isFalse);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 20));
+    });
+  });
+
   testWidgets(
     'dragging an instrument onto the tree slot and releasing completes a '
     'round — proves the drop actually lands on the slot end-to-end, '
@@ -880,12 +947,13 @@ void main() {
     });
 
     testWidgets(
-      'picking a three-note tier (T5-T8) shows a placeholder instead of '
-      'starting the game — there is no screen for a third instrument '
-      'yet, and this must not crash or render a broken two-slot layout '
-      'for it',
+      'picking a three-note tier (T5) at Decide starts the real three-note '
+      'game (card 233)',
       (tester) async {
         devToolsEnabled = true;
+        tester.view.physicalSize = roomyViewport;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
         await tester.pumpWidget(
           MaterialApp(
             home: ChangeNotifierProvider(
@@ -895,23 +963,18 @@ void main() {
           ),
         );
         await tester.pump();
-
+        await tester.tap(find.text('A2 · Decide'));
+        await tester.pump();
         await tester.tap(find.text('T5'));
         await tester.pump();
         await tester.tap(find.text('Start'));
         await tester.pump();
-
-        expect(find.textContaining("aren't built yet"), findsOneWidget);
+        await tester.pump(Duration.zero);
         expect(find.text('Dev: agency setup'), findsNothing);
-        expect(
-          find.byKey(const ValueKey('tree-slot')),
-          findsNothing,
-          reason: 'no game state was started, so no drop target either',
-        );
-
-        await tester.tap(find.text('Back to tier picker'));
-        await tester.pump();
-        expect(find.text('Dev: agency setup'), findsOneWidget);
+        expect(find.byKey(const ValueKey('tree-slot')), findsOneWidget);
+        expect(find.byType(Draggable<int>), findsNWidgets(3));
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 20));
       },
     );
 

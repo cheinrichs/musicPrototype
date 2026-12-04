@@ -133,18 +133,6 @@ class _HighLowScreenState extends State<HighLowScreen> {
     }
   }
 
-  /// True after the dev gate picks a [ConceptTier.noteCount] 3 tier
-  /// (T5-T8) — those tiers are real in [ConceptTier]/[PromptGenerator]
-  /// (Trello card "Rebuild the tier ladder as eight tiers (2x2x2)"), but
-  /// no screen renders a three-note round yet: there's no design for
-  /// where a third instrument sits without competing with the centered
-  /// target character's own carefully-tuned position (Trello cards
-  /// NcVPjPZ5/1SpHq2la). [_gameState.startGame] is deliberately never
-  /// called in this case — see [_startFromDevGate] — so this shows a
-  /// plain placeholder instead of a broken or cramped two-slot layout
-  /// trying to represent a third note it has nowhere to put.
-  bool _threeNoteTierNotBuilt = false;
-
   /// Set when the dev gate picks A4: ordering is its own screen with its
   /// own state (see [OrderingScreen]), so this one hands off entirely
   /// rather than running [_gameState] for it.
@@ -333,16 +321,14 @@ class _HighLowScreenState extends State<HighLowScreen> {
     }
     _gameState
       ..agencyStage = devSettings.agencyStage
-      ..conceptTier = devSettings.conceptTier
+      // Three-note tiers (T5–T8) play at Decide only (card 233); the gate
+      // already greys them out elsewhere, and this keeps it so.
+      ..conceptTier = devSettings.conceptTier.clampedTo(devSettings.agencyStage)
       ..roundOrder = devSettings.roundOrder
       ..observeFlight = devSettings.observeFlight
       ..roundSetLength = devSettings.roundSetLength;
-    final threeNote = devSettings.conceptTier.noteCount == 3;
-    setState(() {
-      _showDevGate = false;
-      _threeNoteTierNotBuilt = threeNote;
-    });
-    if (!threeNote) _gameState.startGame();
+    setState(() => _showDevGate = false);
+    _gameState.startGame();
   }
 
   /// Tapping an instrument is always exploration — see
@@ -351,7 +337,11 @@ class _HighLowScreenState extends State<HighLowScreen> {
 
   /// One per side, on each instrument's slot, so a drop can measure how far
   /// the instrument actually travelled from where it rests.
-  final List<GlobalKey> _instrumentSlotKeys = [GlobalKey(), GlobalKey()];
+  final List<GlobalKey> _instrumentSlotKeys = [
+    GlobalKey(),
+    GlobalKey(),
+    GlobalKey(),
+  ];
 
   /// Called only once a release has landed on the tree slot — judged by
   /// [DropSnap] from where the dragged INSTRUMENT is, not the finger (card
@@ -385,47 +375,6 @@ class _HighLowScreenState extends State<HighLowScreen> {
   /// from its own release point instead of reusing the first.
   int _dropSerial = 0;
 
-  /// Shown instead of the real game when the dev gate picks a three-note
-  /// tier (T5-T8) — see [_threeNoteTierNotBuilt]. Plain and honest rather
-  /// than a broken attempt at the real scene: says what's missing, and
-  /// lets a developer get back to the tier picker without leaving the
-  /// game entirely.
-  Widget _buildThreeNoteNotBuiltPlaceholder() {
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Three-note tiers aren\'t built yet',
-                  style: AppTypography.bodyLarge,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  '${_gameState.conceptTier.label} asks "which one is the '
-                  'highest" across three notes. The tier and its prompt '
-                  'generator are ready — the on-screen layout for a third '
-                  'instrument isn\'t designed yet.',
-                  style: AppTypography.bodyMedium,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                FilledButton(
-                  onPressed: () => setState(() => _showDevGate = true),
-                  child: const Text('Back to tier picker'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     if (_showDevGate) {
@@ -437,10 +386,6 @@ class _HighLowScreenState extends State<HighLowScreen> {
 
     if (_orderingTier != null) {
       return OrderingScreen(tier: _orderingTier!);
-    }
-
-    if (_threeNoteTierNotBuilt) {
-      return _buildThreeNoteNotBuiltPlaceholder();
     }
 
     return RepaintBoundary(
@@ -703,22 +648,32 @@ class _HighLowScreenState extends State<HighLowScreen> {
     final layout = SceneLayout(
       size,
       insets: MediaQuery.paddingOf(context),
-      noteCount: 2,
+      noteCount: _gameState.noteCount,
     );
     final groundY = layout.groundY;
     final charSize = layout.instrumentSize;
+    // Two instruments, or three at T5–T8 (card 233), left to right.
+    final sides = [for (var i = 0; i < _gameState.noteCount; i++) i];
+    final instruments = [for (final i in sides) _gameState.instrumentAt(i)];
+    // Two positions wear the OUTER pair of the instrument's three variants —
+    // the left its left one, the right its right one; three wear all three
+    // where one instrument has them (Cooper, 2026-11-20;
+    // HighLowInstrument.variantsFor).
+    final looks = instruments.length == 2
+        ? [instruments[0].looksFor(2)[0], instruments[1].looksFor(2)[1]]
+        : HighLowInstrument.looksForRound(instruments);
     // Per-instrument multiplier on the shared [charSize] (Trello, Cooper on
     // device: "the bells art should be like 50% as large") — see
     // [HighLowInstrument.displaySizeScale]'s doc for why this lives on the
     // instrument, not the asset.
-    final leftCharSize = charSize * _gameState.leftInstrument.displaySizeScale;
-    final rightCharSize =
-        charSize * _gameState.rightInstrument.displaySizeScale;
+    final charSizes = [
+      for (final i in instruments) charSize * i.displaySizeScale,
+    ];
     // Bells hang from their ring, so they float slightly proud of the stump
     // instead of sinking into it (Cooper, on device).
-    final leftFeetLift = leftCharSize * _gameState.leftInstrument.floatFraction;
-    final rightFeetLift =
-        rightCharSize * _gameState.rightInstrument.floatFraction;
+    final feetLifts = [
+      for (final i in sides) charSizes[i] * instruments[i].floatFraction,
+    ];
     final isTrigger = _gameState.agencyStage == AgencyStage.decide;
     // Whichever character owns this round's pole (Piper is low, Clef is
     // high — Trello card 101) is the one asking at Participate and Trigger:
@@ -757,8 +712,6 @@ class _HighLowScreenState extends State<HighLowScreen> {
     // Trello card NcVPjPZ5 — Cooper: "the pianos should not get the
     // stumps, they look weird sitting on top of a stump." A piano's own
     // art already reads as freestanding furniture.
-    final leftIsPiano = _gameState.leftInstrument == HighLowInstrument.piano;
-    final rightIsPiano = _gameState.rightInstrument == HighLowInstrument.piano;
 
     // Which platform this round's slot sits on, and where a correct drop
     // lands — the top-adjacent platform for a high round, the bottom-most
@@ -774,24 +727,25 @@ class _HighLowScreenState extends State<HighLowScreen> {
       key: _sceneKey,
       clipBehavior: Clip.none,
       children: [
-        if (!leftIsPiano)
-          _buildStump(
-            assetPath: 'assets/images/backgrounds/props/StumpA.png',
-            naturalWidth: 1512,
-            naturalHeight: 794,
-            centerX: layout.stumpAnchorX(0),
-            charSize: charSize,
-            groundY: groundY,
-          ),
-        if (!rightIsPiano)
-          _buildStump(
-            assetPath: 'assets/images/backgrounds/props/StumpB.png',
-            naturalWidth: 1506,
-            naturalHeight: 781,
-            centerX: layout.stumpAnchorX(1),
-            charSize: charSize,
-            groundY: groundY,
-          ),
+        for (final side in sides)
+          if (instruments[side] != HighLowInstrument.piano)
+            side.isEven
+                ? _buildStump(
+                    assetPath: 'assets/images/backgrounds/props/StumpA.png',
+                    naturalWidth: 1512,
+                    naturalHeight: 794,
+                    centerX: layout.stumpAnchorX(side),
+                    charSize: charSize,
+                    groundY: groundY,
+                  )
+                : _buildStump(
+                    assetPath: 'assets/images/backgrounds/props/StumpB.png',
+                    naturalWidth: 1506,
+                    naturalHeight: 781,
+                    centerX: layout.stumpAnchorX(side),
+                    charSize: charSize,
+                    groundY: groundY,
+                  ),
         Positioned.fromRect(
           rect: layout.treeRect,
           child: Image.asset(
@@ -801,7 +755,7 @@ class _HighLowScreenState extends State<HighLowScreen> {
         ),
         // Observe's "you have heard this" marks (Trello card 173), under the
         // instruments so they read as on the ground.
-        for (final side in [0, 1])
+        for (final side in sides)
           if (_showsHeardRing(side))
             _buildHeardRing(
               centerX: layout.stumpAnchorX(side),
@@ -814,42 +768,23 @@ class _HighLowScreenState extends State<HighLowScreen> {
         // [SceneLayout]), so the order only shows during that landing — the
         // asking character stands in front of the instrument it was just
         // handed.
-        _buildInstrumentSlot(
-          side: 0,
-          // Two positions wear the OUTER pair of the instrument's three
-          // variants — the left its left one, the right its right one; the
-          // centre is for three-instrument rounds only (Cooper, 2026-11-20;
-          // HighLowInstrument.variantsFor).
-          look: _gameState.leftInstrument.looksFor(2)[0],
-          instrumentName: _gameState.leftInstrument.name,
-          anchorX: layout.stumpAnchorX(0),
-          landing: landing,
-          layout: layout,
-          screenHeight: size.height,
-          charSize: leftCharSize,
-          groundY: groundY + leftFeetLift,
-          isTrigger: isTrigger,
-          celebratingThis: celebrating && _gameState.lastDropSide == 0,
-          glowing: _gameState.playingIndex == 0,
-          feedback: _feedbackFor(0),
-          sparkles: sparklesOn(0),
-        ),
-        _buildInstrumentSlot(
-          side: 1,
-          look: _gameState.rightInstrument.looksFor(2)[1],
-          instrumentName: _gameState.rightInstrument.name,
-          anchorX: layout.stumpAnchorX(1),
-          landing: landing,
-          layout: layout,
-          screenHeight: size.height,
-          charSize: rightCharSize,
-          groundY: groundY + rightFeetLift,
-          isTrigger: isTrigger,
-          celebratingThis: celebrating && _gameState.lastDropSide == 1,
-          glowing: _gameState.playingIndex == 1,
-          feedback: _feedbackFor(1),
-          sparkles: sparklesOn(1),
-        ),
+        for (final side in sides)
+          _buildInstrumentSlot(
+            side: side,
+            look: looks[side],
+            instrumentName: instruments[side].name,
+            anchorX: layout.stumpAnchorX(side),
+            landing: landing,
+            layout: layout,
+            screenHeight: size.height,
+            charSize: charSizes[side],
+            groundY: groundY + feetLifts[side],
+            isTrigger: isTrigger,
+            celebratingThis: celebrating && _gameState.lastDropSide == side,
+            glowing: _gameState.playingIndex == side,
+            feedback: _feedbackFor(side),
+            sparkles: sparklesOn(side),
+          ),
         // The tree slot — the actual drop target — painted before both
         // characters so a correct, landed instrument's celebration is never
         // hidden behind it (same reasoning as the instruments above), and
@@ -887,30 +822,17 @@ class _HighLowScreenState extends State<HighLowScreen> {
         // Explore's bubbles (card 231), one just above each instrument's own
         // art. Over everything, to be tapped.
         if (_gameState.agencyStage == AgencyStage.explore)
-          for (final side in [0, 1])
+          for (final side in sides)
             if (_gameState.bubblesShown || _gameState.burstSide == side)
               _buildBubble(
                 layout,
                 side,
-                side == 0
-                    ? bubbleCentreY(
-                        layout,
-                        size.height,
-                        groundY + leftFeetLift,
-                        leftCharSize *
-                            _gameState.leftInstrument
-                                .looksFor(2)[0]
-                                .heightFraction,
-                      )
-                    : bubbleCentreY(
-                        layout,
-                        size.height,
-                        groundY + rightFeetLift,
-                        rightCharSize *
-                            _gameState.rightInstrument
-                                .looksFor(2)[1]
-                                .heightFraction,
-                      ),
+                bubbleCentreY(
+                  layout,
+                  size.height,
+                  groundY + feetLifts[side],
+                  charSizes[side] * looks[side].heightFraction,
+                ),
               ),
         // No Listen Again button (Trello card 195): tapping either character
         // replays the round — see [_tappable].

@@ -76,6 +76,27 @@ class HighLowPrompt {
   /// Whether this is a three-note (`ConceptTier.noteCount` 3) prompt.
   bool get isThreeNote => thirdMidi != null;
 
+  /// How many instruments this round has: 2, or 3 (card 233).
+  int get noteCount => isThreeNote ? 3 : 2;
+
+  /// Position [side]'s note (0 left, 1 middle or right, 2 right).
+  int midiAt(int side) => switch (side) {
+    0 => firstMidi,
+    1 => secondMidi,
+    _ => thirdMidi!,
+  };
+
+  /// Position [side]'s instrument.
+  HighLowInstrument instrumentAt(int side) => switch (side) {
+    0 => firstInstrument,
+    1 => secondInstrument,
+    _ => thirdInstrument!,
+  };
+
+  /// The side that answers this round: [targetSide] with two notes, the
+  /// highest of three ([highestIndex]) with three (card 233).
+  int get answerSide => isThreeNote ? highestIndex : targetSide;
+
   /// Whether the second note (right instrument) is the higher of the two,
   /// by real sounding pitch. Two-note prompts only — see [highestIndex]
   /// for the three-note equivalent.
