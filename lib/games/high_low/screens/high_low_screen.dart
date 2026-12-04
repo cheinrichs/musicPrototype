@@ -37,6 +37,7 @@ import '../services/round_report_service.dart';
 import '../state/high_low_game_state.dart';
 import '../ordering/ordering_screen.dart';
 import '../ordering/ordering_slot.dart';
+import '../models/asker_place.dart';
 import '../models/scene_layout.dart';
 import '../widgets/character_art.dart';
 import '../widgets/high_low_header.dart';
@@ -1126,8 +1127,22 @@ class _HighLowScreenState extends State<HighLowScreen> {
     );
   }
 
-  /// Clef, sitting on the branch that reaches left — centred on the perch,
-  /// feet on the branch, leaving every platform free to be a slot.
+  /// Card 222: at Explore and Decide only the asking character is on
+  /// screen, in Piper's place (see [AskerPlace]). Null at Observe, where
+  /// both stay.
+  AskerPlace? _askerPlace(SceneLayout layout) =>
+      _gameState.agencyStage == AgencyStage.observe
+      ? null
+      : AskerPlace(
+          screen: layout.screen,
+          insets: layout.insets,
+          piperHeight: layout.piperHeight,
+          piperLeftInset: layout.piperLeftInset,
+        );
+
+  /// Clef. At Observe, big on the ground below the tree's bottom platform;
+  /// at Explore and Decide, in Piper's place when she is the one asking and
+  /// off the left edge when she is not (card 222).
   Widget _buildClef({
     required SceneLayout layout,
     required CharacterPose pose,
@@ -1135,15 +1150,45 @@ class _HighLowScreenState extends State<HighLowScreen> {
     required String? speakingLineName,
     required int speakingGeneration,
   }) {
-    // A0: big, on the bottom platform (card 222; see SceneLayout).
-    final observe = _gameState.agencyStage == AgencyStage.observe;
-    final height = observe ? layout.observeClefHeight : layout.characterHeight;
-    final feet = observe ? layout.observeClefPerch : layout.clefPerch;
+    final asker = _askerPlace(layout);
+    if (asker != null) {
+      final present = !_gameState.targetCharacterIsPiper;
+      final height = asker.clefHeight;
+      final boxWidth = height * 2;
+      return AnimatedPositioned(
+        key: const ValueKey('hl-clef-slot'),
+        duration: AskerPlace.swap,
+        curve: present ? AskerPlace.arriving : AskerPlace.leaving,
+        left: asker.clefFeet.dx - boxWidth / 2 - (present ? 0 : asker.offLeft),
+        width: boxWidth,
+        bottom: layout.screen.height - asker.clefFeet.dy,
+        child: IgnorePointer(
+          ignoring: !present,
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: _tappable(
+              piper: false,
+              child: _characterCore(
+                art: CharacterArt.clef,
+                pose: pose,
+                speaking: speaking,
+                speakingLineName: speakingLineName,
+                speakingGeneration: speakingGeneration,
+                height: height,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    // A0: big, below the bottom platform (card 222; see SceneLayout).
+    final height = layout.observeClefHeight;
+    final feet = layout.observeClefPerch;
     final boxWidth = height * 2;
     // A0 (card 231): as the instruments fly to their places, Clef SLIDES off
     // to the right — a reveal, not a fade: the motion pulls the eye to the
     // platforms she uncovers.
-    final slidingOff = observe && _gameState.isObserveFlying;
+    final slidingOff = _gameState.isObserveFlying;
     return AnimatedPositioned(
       key: const ValueKey('hl-clef-slot'),
       duration: clefSlideOff,
@@ -1172,7 +1217,8 @@ class _HighLowScreenState extends State<HighLowScreen> {
   /// (Trello card 187: she stood right of the tree until the tree was pushed
   /// a quarter off the right edge, which removed that ground). Only a sliver
   /// at her ankles falls below the visible frame, by design — see
-  /// [SceneLayout.piperFeetY]'s doc comment.
+  /// [SceneLayout.piperFeetY]'s doc comment. At Explore and Decide she is
+  /// there only when she is the one asking (card 222).
   Widget _buildPiper({
     required SceneLayout layout,
     required CharacterPose pose,
@@ -1181,18 +1227,26 @@ class _HighLowScreenState extends State<HighLowScreen> {
     required int speakingGeneration,
   }) {
     final height = layout.piperHeight;
-    return Positioned(
-      left: layout.piperLeftInset,
+    final asker = _askerPlace(layout);
+    final present = asker == null || _gameState.targetCharacterIsPiper;
+    return AnimatedPositioned(
+      key: const ValueKey('hl-piper-slot'),
+      duration: AskerPlace.swap,
+      curve: present ? AskerPlace.arriving : AskerPlace.leaving,
+      left: layout.piperLeftInset - (present ? 0 : asker.offLeft),
       bottom: layout.screen.height - layout.piperFeetY,
-      child: _tappable(
-        piper: true,
-        child: _characterCore(
-          art: CharacterArt.piper,
-          pose: pose,
-          speaking: speaking,
-          speakingLineName: speakingLineName,
-          speakingGeneration: speakingGeneration,
-          height: height,
+      child: IgnorePointer(
+        ignoring: !present,
+        child: _tappable(
+          piper: true,
+          child: _characterCore(
+            art: CharacterArt.piper,
+            pose: pose,
+            speaking: speaking,
+            speakingLineName: speakingLineName,
+            speakingGeneration: speakingGeneration,
+            height: height,
+          ),
         ),
       ),
     );

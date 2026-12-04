@@ -1,0 +1,76 @@
+import 'dart:math' as math;
+
+import 'package:flutter/animation.dart';
+import 'package:flutter/painting.dart';
+
+import '../widgets/character_art.dart';
+import 'scene_layout.dart';
+
+/// Card 222: at Explore and Decide ONLY THE ASKING CHARACTER is on screen,
+/// standing in Piper's place at the left — the character present is the
+/// question. Piper asks for the low (quiet) one, Clef for the high (loud)
+/// one. Observe and ordering keep both.
+///
+/// Piper's place is Piper's own, unchanged. Clef stands in the same place,
+/// on the same centre line, as large as that place lets her be: no taller
+/// than Piper, no wider than Piper at her widest, and clear of the top bar.
+/// Nothing else on screen moves when they swap (no reflow).
+class AskerPlace {
+  /// Clef's height in Piper's place.
+  final double clefHeight;
+
+  /// Where Clef's feet are: the centre line Piper stands on, at the bottom
+  /// of the screen.
+  final Offset clefFeet;
+
+  /// How far left either must slide to be fully off the screen.
+  final double offLeft;
+
+  const AskerPlace._(this.clefHeight, this.clefFeet, this.offLeft);
+
+  factory AskerPlace({
+    required Size screen,
+    required EdgeInsets insets,
+    required double piperHeight,
+    required double piperLeftInset,
+  }) {
+    final piperFrame = _frameWidth(CharacterArt.piper, piperHeight);
+    final piperWidest = widestPose(CharacterArt.piper, piperHeight);
+    final centreX = piperLeftInset + piperFrame / 2;
+    final feetY = screen.height;
+    const grown = 1 + SceneLayout.maxCharacterGrowth;
+    final room = feetY - insets.top - SceneLayout.topBarClearance;
+    final height = [
+      piperHeight,
+      piperWidest / widestPose(CharacterArt.clef, 1),
+      room / grown,
+    ].reduce(math.min);
+    final widest = math.max(piperWidest, widestPose(CharacterArt.clef, height));
+    return AskerPlace._(
+      height,
+      Offset(centreX, feetY),
+      centreX + widest * grown,
+    );
+  }
+
+  /// How long the swap takes: the one leaving slides off to the left in the
+  /// first half, the one arriving slides in from there in the second, so
+  /// they never cross.
+  static const Duration swap = Duration(milliseconds: 900);
+
+  static const Curve leaving = Interval(0, 0.5, curve: Curves.easeInCubic);
+  static const Curve arriving = Interval(0.5, 1, curve: Curves.easeOutCubic);
+
+  static double _frameWidth(CharacterArt art, double height) =>
+      art.frameSize.width * height / art.frameSize.height;
+
+  /// The widest of [art]'s poses at [height].
+  static double widestPose(CharacterArt art, double height) {
+    final widest = [
+      art.frameSize.width,
+      art.celebrationSize.width,
+      art.thinkingSize.width,
+    ].reduce(math.max);
+    return widest * height / art.frameSize.height;
+  }
+}

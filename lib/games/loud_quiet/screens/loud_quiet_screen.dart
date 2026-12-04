@@ -27,6 +27,7 @@ import '../../high_low/widgets/character_art.dart';
 import '../../high_low/widgets/high_low_header.dart';
 import '../../high_low/widgets/instrument_look_image.dart';
 import '../../high_low/widgets/speaking_pulse.dart';
+import '../../high_low/models/asker_place.dart';
 import '../models/loud_quiet_layout.dart';
 import '../state/loud_quiet_game_state.dart';
 import '../widgets/dial_needle.dart';
@@ -576,31 +577,64 @@ class _LoudQuietScreenState extends State<LoudQuietScreen> {
     ),
   );
 
-  Widget _buildPiper(LoudQuietLayout layout) => Positioned(
-    left: layout.piperLeftInset,
-    bottom: layout.screen.height - layout.piperFeetY,
-    child: _character(
-      key: 'lq-piper',
-      art: CharacterArt.piper,
-      pose: _poseFor(asking: !_game.asksLoud),
-      height: layout.piperHeight,
-    ),
-  );
+  /// Card 222: at Explore and Decide only the asking character is on
+  /// screen, in Piper's place (see [AskerPlace]) — Clef for loud, Piper for
+  /// quiet. Null at Observe, where both stay.
+  AskerPlace? _askerPlace(LoudQuietLayout layout) =>
+      _game.agencyStage == AgencyStage.observe
+      ? null
+      : AskerPlace(
+          screen: layout.screen,
+          insets: layout.insets,
+          piperHeight: layout.piperHeight,
+          piperLeftInset: layout.piperLeftInset,
+        );
 
+  Widget _buildPiper(LoudQuietLayout layout) {
+    final asker = _askerPlace(layout);
+    final present = asker == null || !_game.asksLoud;
+    return AnimatedPositioned(
+      key: const ValueKey('lq-piper-slot'),
+      duration: AskerPlace.swap,
+      curve: present ? AskerPlace.arriving : AskerPlace.leaving,
+      left: layout.piperLeftInset - (present ? 0 : asker.offLeft),
+      bottom: layout.screen.height - layout.piperFeetY,
+      child: IgnorePointer(
+        ignoring: !present,
+        child: _character(
+          key: 'lq-piper',
+          art: CharacterArt.piper,
+          pose: _poseFor(asking: !_game.asksLoud),
+          height: layout.piperHeight,
+        ),
+      ),
+    );
+  }
+
+  /// Clef: on the dial's middle platform at Observe; at Explore and Decide
+  /// in Piper's place when she asks, off the left edge when she doesn't.
   Widget _buildClef(LoudQuietLayout layout) {
-    final h = layout.characterHeight;
-    final feet = layout.clefPerch;
-    return Positioned(
-      left: feet.dx - h,
+    final asker = _askerPlace(layout);
+    final present = asker == null || _game.asksLoud;
+    final h = asker?.clefHeight ?? layout.characterHeight;
+    final feet = asker?.clefFeet ?? layout.clefPerch;
+    return AnimatedPositioned(
+      key: const ValueKey('lq-clef-slot'),
+      duration: AskerPlace.swap,
+      curve: present ? AskerPlace.arriving : AskerPlace.leaving,
+      left: feet.dx - h - (present ? 0 : asker.offLeft),
       width: h * 2,
       bottom: layout.screen.height - feet.dy,
-      child: Align(
-        alignment: Alignment.bottomCenter,
-        child: _character(
-          key: 'lq-clef',
-          art: CharacterArt.clef,
-          pose: _poseFor(asking: _game.asksLoud),
-          height: h,
+      child: IgnorePointer(
+        ignoring: !present,
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: _character(
+            key: 'lq-clef',
+            art: CharacterArt.clef,
+            pose: _poseFor(asking: _game.asksLoud),
+            height: h,
+          ),
         ),
       ),
     );

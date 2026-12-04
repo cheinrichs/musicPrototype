@@ -10,6 +10,7 @@ import 'package:ear_trainer/audio/audio_controller.dart';
 import 'package:ear_trainer/audio/sfx_type.dart';
 import 'package:ear_trainer/audio/spoken_line.dart';
 import 'package:ear_trainer/games/high_low/ordering/ordering_slot.dart';
+import 'package:ear_trainer/games/high_low/models/asker_place.dart';
 import 'package:ear_trainer/games/loud_quiet/models/loud_quiet_layout.dart';
 import 'package:ear_trainer/games/loud_quiet/models/loud_quiet_round.dart';
 import 'package:ear_trainer/games/loud_quiet/screens/loud_quiet_screen.dart';
@@ -139,6 +140,33 @@ void main() {
     });
   }
 
+  for (final stage in [AgencyStage.explore, AgencyStage.decide]) {
+    testWidgets('${stage.label}: ONLY THE ASKING CHARACTER IS ON SCREEN — '
+        'Clef for loud, Piper for quiet — and they swap when the pole does '
+        '(card 222)', (tester) async {
+      await mount(tester, stage: stage);
+      final screen = Offset.zero & const Size(667, 375);
+      bool shows(String key) =>
+          screen.overlaps(tester.getRect(find.byKey(ValueKey(key))));
+      void expectAsker() {
+        expect(shows('lq-clef'), game.asksLoud, reason: 'Clef asks loud');
+        expect(shows('lq-piper'), !game.asksLoud, reason: 'Piper quiet');
+      }
+
+      expectAsker();
+      final first = game.asksLoud;
+      for (var i = 0; i < game.totalPrompts - 1; i++) {
+        if (game.asksLoud != first) break;
+        game.escape();
+        await frames(tester, AskerPlace.swap.inMilliseconds + 50);
+      }
+      expect(game.asksLoud, isNot(first), reason: 'a set asks both');
+      expectAsker();
+      await finish(tester);
+      await tester.pump(const Duration(seconds: 30));
+    });
+  }
+
   testWidgets('no Listen Again button (card 195)', (tester) async {
     await mount(tester);
     expect(find.text('Listen Again'), findsNothing);
@@ -201,7 +229,8 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('tapping a character replays the round', (tester) async {
+  testWidgets('tapping a character replays the round (Observe: both are '
+      'there)', (tester) async {
     await mount(tester);
     final before = audio.notes;
     await tester.tap(find.byKey(const ValueKey('lq-piper')));

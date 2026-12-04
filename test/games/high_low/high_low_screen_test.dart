@@ -521,39 +521,31 @@ void main() {
     }
 
     for (final chip in ['A1 · Explore', 'A2 · Decide']) {
-      testWidgets(
-        '$chip: Clef is up the tree on the right; Piper stands on the ground '
-        'at the left, clearly bigger (Trello card 187: Piper left, '
-        'instruments through the middle, tree and Clef right — the high/low '
-        'reading survives the move). Neither changes size with the task — '
-        'there is no centre character to compete with the middle',
-        (tester) async {
-          await startAt(tester, chip);
-
-          final clef = frameRect(tester, 'clef-mouth-0');
-          final piper = frameRect(tester, 'piper-mouth-0');
-          expect(
-            piper.height,
-            greaterThan(clef.height * 1.5),
-            reason: 'foreground scale, not the tree\'s perch size',
-          );
-          expect(clef.center.dx, greaterThan(roomyViewport.width * 0.5));
-          expect(piper.center.dx, lessThan(roomyViewport.width * 0.25));
-          expect(clef.bottom, lessThan(piper.bottom), reason: 'Clef is up');
-        },
-      );
+      testWidgets('$chip: ONLY THE ASKING CHARACTER IS ON SCREEN, in Piper\'s '
+          'place at the left; the other is off the left edge (card 222)', (
+        tester,
+      ) async {
+        await startAt(tester, chip);
+        final screen = Offset.zero & roomyViewport;
+        final clef = frameRect(tester, 'clef-mouth-0');
+        final piper = frameRect(tester, 'piper-mouth-0');
+        final onScreen = [clef, piper].where(screen.overlaps).toList();
+        expect(onScreen, hasLength(1), reason: 'one character, never two');
+        final asker = onScreen.single;
+        expect(asker.center.dx, lessThan(roomyViewport.width * 0.25));
+        expect(asker.bottom, greaterThan(roomyViewport.height * 0.9));
+        expect(asker.height, greaterThan(roomyViewport.height * 0.4));
+      });
     }
 
     testWidgets('A0 · Observe: Clef stands BIG on the bottom platform, so the '
         'platforms mostly disappear behind her (card 222) — bigger than her '
         'tree size elsewhere, her feet on the GROUND below the bottom platform '
         '(Cooper, 2026-12-02)', (tester) async {
-      await startAt(tester, 'A1 · Explore');
-      final usual = frameRect(tester, 'clef-mouth-0');
       await startAt(tester, 'A0 · Observe');
       final big = frameRect(tester, 'clef-mouth-0');
-      expect(big.height, greaterThan(usual.height * 2.5));
       final layout = SceneLayout(roomyViewport, noteCount: 2);
+      expect(big.height, greaterThan(layout.characterHeight * 2.5));
       expect(big.bottom, closeTo(layout.observeClefPerch.dy, 1));
       expect(big.bottom, greaterThan(layout.platform(2).dy + 20));
     });
@@ -1828,16 +1820,11 @@ void main() {
                   '(settled at $settled)',
             );
           }
-          // Nowhere near the top-left corner the bug threw them to: Clef's
-          // feet are in the right half, on the tree; Piper's are at the
-          // bottom of the screen (since Trello card 187 she stands at the
-          // left, so "right half" no longer separates her from the corner).
+          // Nowhere near the top-left corner the bug threw them to: at
+          // Explore and Decide both stand at the bottom of the screen, in
+          // Piper's place or off its left edge (card 222).
           expect(
-            samples.every(
-              (o) => name == 'Clef'
-                  ? o.dx > roomyViewport.width * 0.5
-                  : o.dy > roomyViewport.height * 0.9,
-            ),
+            samples.every((o) => o.dy > roomyViewport.height * 0.9),
             isTrue,
             reason: '$name was sampled away from where they stand',
           );
@@ -1872,12 +1859,14 @@ void main() {
       return state;
     }
 
-    testWidgets('no Listen Again button: tapping either character replays '
-        'the round instead (Trello card 195)', (tester) async {
+    testWidgets('no Listen Again button: tapping the character replays the '
+        'round instead (Trello card 195); only the asking one is there to '
+        'tap (card 222)', (tester) async {
       final state = await pumpAt(tester, AgencyStage.decide);
       expect(find.text('Listen Again'), findsNothing);
       expect(state.status, GameStatus.awaitingInput);
-      for (final key in ['hl-piper', 'hl-clef']) {
+      final asker = state.targetCharacterIsPiper ? 'hl-piper' : 'hl-clef';
+      for (final key in [asker]) {
         await tester.tap(find.byKey(ValueKey(key)));
         await tester.pump();
         expect(state.status, GameStatus.playing, reason: key);
