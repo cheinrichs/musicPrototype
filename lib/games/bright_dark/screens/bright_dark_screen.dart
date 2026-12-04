@@ -224,7 +224,7 @@ class _BrightDarkScreenState extends State<BrightDarkScreen> {
         : ChordQuality.bright;
     return Positioned.fromRect(
       key: ValueKey('bd-creature-$name'),
-      rect: layout.creatureRect(name, sheet.aspect),
+      rect: layout.creatureRect(name, sheet.aspect, belowFeet: sheet.belowFeet),
       child: IgnorePointer(
         child: GardenCreature(
           sheet: sheet,

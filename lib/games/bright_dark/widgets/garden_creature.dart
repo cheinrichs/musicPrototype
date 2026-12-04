@@ -11,9 +11,20 @@ import '../../../app/art_registry.dart';
 class CreatureSheet {
   final String name;
   final List<int> cuts;
+
+  /// The row (of [height]) where the creature's feet are AT REST, in frame
+  /// 0. The sheets leave room below for the reaction frames, up to a
+  /// quarter of the frame, so standing the frame's bottom on a surface left
+  /// the turtle, bird, rabbit and owl floating above it (Cooper on device,
+  /// 2026-12-04). Measured as frame 0's lowest solid row.
+  final int restFoot;
   static const width = 2172, height = 724;
 
-  const CreatureSheet(this.name, this.cuts);
+  const CreatureSheet(this.name, this.cuts, {this.restFoot = height});
+
+  /// How far below the feet the frame's bottom hangs, as a share of its
+  /// height.
+  double get belowFeet => 1 - restFoot / height;
 
   String get asset => 'assets/images/bright_dark/${name}_x5.png';
 
@@ -37,8 +48,8 @@ class CreatureSheet {
 
   static const all = <String, CreatureSheet>{
     // The Dark Garden.
-    'owl': CreatureSheet('owl', [439, 869, 1295, 1721]),
-    'turtle': CreatureSheet('turtle', [451, 876, 1287, 1710]),
+    'owl': CreatureSheet('owl', [439, 869, 1295, 1721], restFoot: 670),
+    'turtle': CreatureSheet('turtle', [451, 876, 1287, 1710], restFoot: 519),
     // Baselines drift 19 px across frames: to check in motion (manifest).
     'bellflower_bloom': CreatureSheet('bellflower_bloom', [
       380,
@@ -48,8 +59,13 @@ class CreatureSheet {
     ]),
     // The Bright Garden. The rabbit's frame 4 sits 33 px high: the hop,
     // drawn in. Do not correct it.
-    'rabbit': CreatureSheet('rabbit', [446, 871, 1306, 1734]),
-    'bluebird': CreatureSheet('bluebird', [447, 849, 1289, 1770]),
+    'rabbit': CreatureSheet('rabbit', [446, 871, 1306, 1734], restFoot: 623),
+    'bluebird': CreatureSheet('bluebird', [
+      447,
+      849,
+      1289,
+      1770,
+    ], restFoot: 528),
     'flower_bloom': CreatureSheet('flower_bloom', [440, 859, 1280, 1704]),
   };
 }

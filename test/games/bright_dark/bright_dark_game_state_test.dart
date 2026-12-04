@@ -6,6 +6,7 @@ import 'package:ear_trainer/audio/spoken_line.dart';
 import 'package:ear_trainer/games/bright_dark/audio/bright_dark_audio.dart';
 import 'package:ear_trainer/games/bright_dark/models/bright_dark_round.dart';
 import 'package:ear_trainer/games/bright_dark/state/bright_dark_game_state.dart';
+import 'package:ear_trainer/games/high_low/models/high_low_instrument.dart';
 import 'package:ear_trainer/models/agency_stage.dart';
 import 'package:ear_trainer/models/game_status.dart';
 import 'package:fake_async/fake_async.dart';
@@ -84,10 +85,38 @@ void main() {
     });
   });
 
+  test('a SHORT instrument (the xylophone) is presented as three strikes, '
+      'every other once (Cooper, 2026-12-04)', () {
+    var sawXylophone = false;
+    for (var seed = 0; seed < 40; seed++) {
+      fakeAsync((async) {
+        final audio = _FakeAudio();
+        final g = BrightDarkGameState(
+          audio: audio,
+          random: math.Random(seed),
+          agencyStage: AgencyStage.observe,
+          totalPrompts: 3,
+        )..startGame();
+        _listen(async);
+        final slots = g.currentRound!.slots;
+        final expected = slots.fold<int>(
+          0,
+          (n, c) => n + c.instrument.introStrikes,
+        );
+        if (slots.any((c) => c.instrument == HighLowInstrument.xylophone)) {
+          sawXylophone = true;
+          expect(expected, greaterThan(slots.length));
+        }
+        expect(audio.played, hasLength(expected), reason: 'seed $seed');
+        g.dispose();
+      });
+    }
+    expect(sawXylophone, isTrue, reason: 'the draw reached a xylophone');
+  });
+
   test('Explore: only the asking character is on screen, bright is Clef and '
       'dark is Piper', () {
-    final g = _game(_FakeAudio(), AgencyStage.explore, rounds: 4)
-      ..startGame();
+    final g = _game(_FakeAudio(), AgencyStage.explore, rounds: 4)..startGame();
     expect(g.asked, ChordQuality.bright);
     expect(g.showsClef, isTrue);
     expect(g.showsPiper, isFalse);
@@ -125,9 +154,12 @@ void main() {
   test('Decide: one pair, then two, then three across the set', () {
     final g = _game(_FakeAudio(), AgencyStage.decide, rounds: 9);
     g.startGame();
-    expect([for (var i = 0; i < 9; i++) g.pairsForRound(i)], [
-      1, 1, 1, 2, 2, 2, 3, 3, 3, //
-    ]);
+    expect(
+      [for (var i = 0; i < 9; i++) g.pairsForRound(i)],
+      [
+        1, 1, 1, 2, 2, 2, 3, 3, 3, //
+      ],
+    );
     g.dispose();
   });
 

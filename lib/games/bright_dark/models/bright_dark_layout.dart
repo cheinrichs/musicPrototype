@@ -49,14 +49,19 @@ class BrightDarkLayout {
 
   /// Where each garden's creatures stand (their feet), and how tall.
   static const creatures = <String, GardenSpot>{
-    // Every creature clear of the top bar (on rocks and grass, not the high
-    // branches) and inside fx 0.09–0.91, what an SE's narrower screen keeps
-    // of the painting.
-    'owl': GardenSpot(0.305, 0.47, 0.06),
-    'turtle': GardenSpot(0.335, 0.83, 0.08),
+    // Each on a painted surface it could stand or perch on (Cooper on
+    // device, 2026-12-04: the owl, turtle, bunny and bird were all off),
+    // inside fx 0.09–0.91, what an SE's narrower screen keeps of the
+    // painting, and clear of the portal (fx 0.35–0.65).
+    // The owl on the mossy rock right of the waterfall.
+    'owl': GardenSpot(0.318, 0.462, 0.06),
+    // The turtle on the big rock at the water's left edge, not the portal.
+    'turtle': GardenSpot(0.098, 0.668, 0.07),
     'bellflower_bloom': GardenSpot(0.13, 0.49, 0.06),
-    'bluebird': GardenSpot(0.865, 0.42, 0.06),
-    'rabbit': GardenSpot(0.690, 0.85, 0.09),
+    // The bluebird perched on the branch under the top row's Skip.
+    'bluebird': GardenSpot(0.845, 0.208, 0.06),
+    // The rabbit sitting on the grass in front of the front stump.
+    'rabbit': GardenSpot(0.700, 0.880, 0.09),
     'flower_bloom': GardenSpot(0.670, 0.56, 0.07),
   };
 
@@ -170,12 +175,14 @@ class BrightDarkLayout {
     screen.height - math.max(insets.bottom, 4),
   );
 
-  /// A creature's frame box, its feet on its spot.
-  Rect creatureRect(String name, double frameAspect) {
+  /// A creature's frame box, its feet on its spot: the frame hangs
+  /// [belowFeet] of its height below them, the room its sheet leaves under
+  /// the resting pose.
+  Rect creatureRect(String name, double frameAspect, {double belowFeet = 0}) {
     final s = creatures[name]!;
     final h = s.fw * imageRect.width * 1.4;
     final w = h * frameAspect;
     final feet = at(s.fx, s.fy);
-    return Rect.fromLTWH(feet.dx - w / 2, feet.dy - h, w, h);
+    return Rect.fromLTWH(feet.dx - w / 2, feet.dy - h * (1 - belowFeet), w, h);
   }
 }

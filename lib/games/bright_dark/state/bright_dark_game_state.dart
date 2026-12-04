@@ -1,3 +1,4 @@
+import '../../../audio/strike_figure.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -345,7 +346,9 @@ class BrightDarkGameState extends ChangeNotifier {
     for (var slot = 0; slot < round.slots.length; slot++) {
       if (_placed.containsKey(slot)) continue;
       if (token != _token) return;
-      await _sound(slot);
+      // A SHORT instrument (the xylophone) is presented as three strikes,
+      // a beat apart — the app's one figure for it (StrikeFigure).
+      await _sound(slot, strikes: round.slots[slot].instrument.introStrikes);
       if (token != _token) return;
       _heard.add(slot);
       await _wait(chordGap);
@@ -370,11 +373,19 @@ class BrightDarkGameState extends ChangeNotifier {
   }
 
   /// Plays [slot]'s chord, ringing its instrument; resolves when it ends.
-  Future<void> _sound(int slot) async {
+  /// [strikes] above one plays it that many times, [StrikeFigure.spacing]
+  /// apart (each strike cuts the last one's tail).
+  Future<void> _sound(int slot, {int strikes = 1}) async {
     final sound = _sounds[slot];
     _playingSlot = slot;
     _ringSerial++;
     notifyListeners();
+    final token = _token;
+    for (var i = 1; i < strikes && sound != null; i++) {
+      unawaited(_audio.play(sound));
+      await _wait(StrikeFigure.spacing);
+      if (token != _token || _disposed) return;
+    }
     if (sound != null) await _audio.play(sound);
     if (_playingSlot == slot && !_disposed) {
       _playingSlot = null;
