@@ -46,6 +46,9 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   mockito: ^5.4.5
   build_runner: ^2.4.15
+  # Test-only: drives Bright & Dark's timers in its state tests. Already
+  # resolved through flutter_test; declared so the import is honest.
+  fake_async: ^1.3.0
 
 flutter:
   uses-material-design: true
@@ -82,3 +85,4 @@ flutter:
     - assets/images/logos/
     - assets/images/journey/
     - assets/images/grove/
+    - assets/images/bright_dark/

@@ -1,0 +1,185 @@
+import 'dart:math' as math;
+
+import 'package:ear_trainer/audio/sfx_type.dart';
+import 'package:ear_trainer/audio/shared_voice_line.dart';
+import 'package:ear_trainer/audio/spoken_line.dart';
+import 'package:ear_trainer/games/bright_dark/audio/bright_dark_audio.dart';
+import 'package:ear_trainer/games/bright_dark/models/bright_dark_round.dart';
+import 'package:ear_trainer/games/bright_dark/state/bright_dark_game_state.dart';
+import 'package:ear_trainer/models/agency_stage.dart';
+import 'package:ear_trainer/models/game_status.dart';
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _FakeAudio implements BrightDarkAudio {
+  final played = <BrightDarkChord>[];
+  final spoken = <SpokenLine>[];
+  final sfx = <SfxType>[];
+
+  @override
+  Future<(BrightDarkSound, BrightDarkSound)> preparePair(
+    BrightDarkPair pair,
+  ) async => (
+    BrightDarkSound(pair.bright, const Duration(milliseconds: 1400)),
+    BrightDarkSound(pair.dark, const Duration(milliseconds: 1400)),
+  );
+
+  @override
+  Future<void> play(BrightDarkSound sound) async {
+    played.add(sound.chord);
+    await Future<void>.delayed(sound.length);
+  }
+
+  @override
+  void stop() {}
+  @override
+  void release(BrightDarkSound sound) {}
+  @override
+  Future<void> playSfx(SfxType s) async => sfx.add(s);
+  @override
+  Future<void> speak(SpokenLine line) async {
+    spoken.add(line);
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+  }
+
+  @override
+  void stopSpeaking() {}
+}
+
+BrightDarkGameState _game(
+  _FakeAudio audio,
+  AgencyStage stage, {
+  int rounds = 3,
+}) => BrightDarkGameState(
+  audio: audio,
+  random: math.Random(3),
+  agencyStage: stage,
+  totalPrompts: rounds,
+);
+
+/// Lets the round's chords play through.
+void _listen(FakeAsync async) => async.elapse(const Duration(seconds: 30));
+
+void main() {
+  test('Observe: both chords play, the arrow waits for both taps, then each '
+      'goes to its own garden and the creatures wake', () {
+    fakeAsync((async) {
+      final audio = _FakeAudio();
+      final g = _game(audio, AgencyStage.observe)..startGame();
+      _listen(async);
+      expect(audio.played, hasLength(2));
+      expect(g.showArrow, isFalse);
+      g.tapInstrument(0);
+      expect(g.showArrow, isFalse);
+      g.tapInstrument(1);
+      async.elapse(const Duration(seconds: 2));
+      expect(g.showArrow, isTrue);
+      g.tapArrow();
+      async.elapse(const Duration(seconds: 10));
+      expect(g.reactionsOf(ChordQuality.bright), 1);
+      expect(g.reactionsOf(ChordQuality.dark), 1);
+      expect(g.currentPromptIndex, 1);
+      expect(g.records.single.firstResponseCorrect, isNull);
+      g.dispose();
+    });
+  });
+
+  test('Explore: only the asking character is on screen, bright is Clef and '
+      'dark is Piper', () {
+    final g = _game(_FakeAudio(), AgencyStage.explore, rounds: 4)
+      ..startGame();
+    expect(g.asked, ChordQuality.bright);
+    expect(g.showsClef, isTrue);
+    expect(g.showsPiper, isFalse);
+    g.dispose();
+  });
+
+  test('Explore: bubbles sleep until both chords have played; a wrong pop '
+      'wiggles, two in a row bring "Hmm", the right one sends it home', () {
+    fakeAsync((async) {
+      final audio = _FakeAudio();
+      final g = _game(audio, AgencyStage.explore)..startGame();
+      expect(g.bubblesActive, isFalse);
+      // Both chords, and not yet the stall nudge.
+      async.elapse(const Duration(seconds: 5));
+      expect(g.bubblesActive, isTrue);
+      final round = g.currentRound!;
+      final right = round.slots.indexWhere((c) => c.quality == g.asked);
+      final wrong = 1 - right;
+      g.popBubble(wrong);
+      expect(g.wigglesOf(wrong), 1);
+      expect(audio.spoken, isEmpty, reason: 'never one error');
+      g.popBubble(wrong);
+      expect(audio.spoken, [SharedVoiceLine.clefHmm]);
+      async.elapse(const Duration(seconds: 2));
+      g.popBubble(right);
+      async.elapse(BrightDarkGameState.bubbleBurst);
+      expect(g.placedAt(right), isNotNull);
+      expect(g.records.single.firstResponseCorrect, isFalse);
+      async.elapse(const Duration(seconds: 6));
+      expect(g.currentPromptIndex, 1);
+      g.dispose();
+    });
+  });
+
+  test('Decide: one pair, then two, then three across the set', () {
+    final g = _game(_FakeAudio(), AgencyStage.decide, rounds: 9);
+    g.startGame();
+    expect([for (var i = 0; i < 9; i++) g.pairsForRound(i)], [
+      1, 1, 1, 2, 2, 2, 3, 3, 3, //
+    ]);
+    g.dispose();
+  });
+
+  test('Decide: the wrong garden sends it home and is a wrong answer; the '
+      'portal sends it home and is NO answer; every one sorted ends the '
+      'round', () {
+    fakeAsync((async) {
+      final audio = _FakeAudio();
+      final g = _game(audio, AgencyStage.decide)..startGame();
+      _listen(async);
+      final round = g.currentRound!;
+      final bright = round.slots.indexWhere(
+        (c) => c.quality == ChordQuality.bright,
+      );
+      final dark = round.slots.indexWhere(
+        (c) => c.quality == ChordQuality.dark,
+      );
+
+      g.dropInPortal(bright);
+      expect(g.placedAt(bright), isNull);
+      expect(g.returns, 1);
+
+      g.dropInGarden(bright, ChordQuality.dark, 0);
+      expect(g.placedAt(bright), isNull);
+      expect(g.returns, 2);
+
+      g.dropInGarden(bright, ChordQuality.bright, 1);
+      expect(g.placedAt(bright), 1);
+      expect(g.freeIn(ChordQuality.bright), [0, 2]);
+      expect(g.resolved, isFalse);
+      g.dropInGarden(dark, ChordQuality.dark, 2);
+      expect(g.resolved, isTrue);
+      expect(g.records.single.firstResponseCorrect, isFalse);
+      expect(g.records.single.wrongTapCount, 1, reason: 'portal not counted');
+      async.elapse(const Duration(seconds: 6));
+      expect(g.currentPromptIndex, 1);
+      g.dispose();
+    });
+  });
+
+  test('a set runs to the end and chimes', () {
+    fakeAsync((async) {
+      final audio = _FakeAudio();
+      final g = _game(audio, AgencyStage.decide, rounds: 2)..startGame();
+      for (var r = 0; r < 2; r++) {
+        _listen(async);
+        g.escape();
+      }
+      expect(g.status, GameStatus.completed);
+      expect(audio.sfx.last, SfxType.reward);
+      expect(g.records.every((r) => r.skipped), isTrue);
+      g.dispose();
+    });
+  });
+}

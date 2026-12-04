@@ -103,7 +103,8 @@ void main() {
             counts[c.quality]![c.variant]++;
           }
         }
-        for (var v = 0; v < 3; v++) {
+        expect(counts[ChordQuality.bright]![1], 0, reason: 'centre look');
+      for (final v in [0, 2]) {
           final b = counts[ChordQuality.bright]![v];
           final d = counts[ChordQuality.dark]![v];
           expect(b / (b + d), closeTo(0.5, 0.04), reason: 'variant $v');

@@ -76,8 +76,9 @@ class BrightDarkChord {
   final int root;
   final ChordQuality quality;
 
-  /// Which of the instrument's three colour variants it wears. Drawn
-  /// independently of [quality] (card 232: colour NEVER cues quality).
+  /// Which of the instrument's sheet looks it wears: 0 or 2, the outer
+  /// two. Drawn independently of [quality] (card 232: colour NEVER cues
+  /// quality).
   final int variant;
 
   const BrightDarkChord({
@@ -183,12 +184,12 @@ class BrightDarkGenerator {
       (brightRoot, darkRoot) = _pick(options);
     }
 
-    // Two different colours when it is one instrument, so the two are
-    // told apart; either way, which colour is bright is random.
-    final v1 = _random.nextInt(3);
-    final v2 = first == second
-        ? (v1 + 1 + _random.nextInt(2)) % 3
-        : _random.nextInt(3);
+    // The sheet's OUTER two looks (0 and 2), as every two-of-a-kind round
+    // in the app (Cooper, 2026-11-20: the centre look is for threes). One
+    // instrument wears both, so the two are told apart; either way, which
+    // colour plays bright is a coin.
+    final v1 = _random.nextBool() ? 0 : 2;
+    final v2 = first == second ? 2 - v1 : (_random.nextBool() ? 0 : 2);
     return BrightDarkPair(
       BrightDarkChord(
         instrument: brightInst,

@@ -138,12 +138,16 @@ class HomeScreen extends StatelessWidget {
       color: AppColors.higherButton,
       route: AppRoutes.intervalId,
     ),
+    // Bright & Dark (card 232) takes the old Chords tile's place, so a
+    // rebuilt game replaces a tile instead of adding one. Cooper's play-
+    // test: a child's library hides it until met in the Journey, and the
+    // Journey does not deal it yet.
     (
-      id: 'chord_id',
-      title: 'Chords',
-      icon: Icons.piano_rounded,
+      id: 'bright_dark',
+      title: 'Bright & Dark',
+      icon: Icons.contrast_rounded,
       color: AppColors.lowerButton,
-      route: AppRoutes.chordId,
+      route: AppRoutes.brightDark,
     ),
     // The rebuilt game, played in the Matching Grove (2026-12-01: one tile,
     // named for the skill, with its own card art). Cooper's silent play-test:
