@@ -147,7 +147,8 @@ void main() {
       await tester.pump();
       expect(game.burstStump, answer, reason: 'round $round');
       await tester.pump(
-        GroveGameState.bubbleBurst + GroveGameState.celebration,
+        GroveGameState.bubbleBurst +
+            GroveGameState.celebrationFor(turnsOver: false),
       );
       await tester.pump(const Duration(milliseconds: 50));
     }
@@ -163,7 +164,7 @@ void main() {
     final from = tester.getCenter(
       find.byKey(ValueKey('grove-candidate-$answer')),
     );
-    final to = layout.pedestalCard(1).center;
+    final to = layout.answerCard(1).center;
     final gesture = await tester.startGesture(from);
     for (var i = 1; i <= 20; i++) {
       await gesture.moveTo(Offset.lerp(from, to, i / 20)!);
@@ -174,6 +175,35 @@ void main() {
     expect(game.placedCandidate, answer);
     await tester.pump(const Duration(seconds: 3));
     expect(tester.takeException(), isNull);
+    await finish(tester);
+  });
+
+  testWidgets('the melody cards: none until each melody\'s last note; then '
+      'up in the row above, the card back at Decide, and a tap on one hears '
+      'that melody again', (tester) async {
+    await mount(tester, AgencyStage.decide);
+    expect(find.byKey(const ValueKey('grove-melody-tap-0')), findsNothing);
+    await playThrough(tester);
+    for (final side in [0, 1]) {
+      expect(find.byKey(ValueKey('grove-melody-tap-$side')), findsOneWidget);
+    }
+    // Face down: the shared back, twice, and no face in the upper row.
+    final layout = GroveLayout(const Size(667, 375));
+    for (final side in [0, 1]) {
+      final c = tester.getCenter(
+        find.byKey(ValueKey('grove-melody-tap-$side')),
+      );
+      expect((c - layout.melodyCard(side).center).distance, lessThan(4));
+    }
+    expect(
+      find.byWidgetPredicate((w) => w is ArtImage && w.id == 'card.back'),
+      findsNWidgets(2),
+    );
+    await tester.tap(find.byKey(const ValueKey('grove-melody-tap-1')));
+    await tester.pump();
+    expect(game.playingSide, 1);
+    expect(game.melodyFaceUp, isFalse, reason: 'a replay never turns it');
+    await playThrough(tester);
     await finish(tester);
   });
 

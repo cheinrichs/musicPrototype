@@ -109,6 +109,14 @@ abstract final class Art {
       row: 0,
     ),
 
+    // The Grove's universal card back (Cooper, 2026-12-04). His sheet
+    // shows the design twice; the left one, by its measured box (alpha > 8).
+    'card.back': const ArtRef(
+      '$_dir/card_back_pair.png',
+      image: Size(1536, 1024),
+      region: Rect.fromLTWH(71, 23, 685, 974),
+    ),
+
     // Placeholder reward tokens (Cooper: will change). Four 543×724 cells,
     // each a 543-square diamond centred in it. The game-unlock token (cell
     // 0) is retired with game unlocks and not referenced.

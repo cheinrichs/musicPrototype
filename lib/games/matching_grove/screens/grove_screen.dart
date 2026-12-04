@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -172,9 +173,11 @@ class _GroveScreenState extends State<GroveScreen> {
       key: _sceneKey,
       clipBehavior: Clip.none,
       children: [
-        if (decide) _stump(layout.pedestalRect, 'B', 'grove-pedestal'),
         for (final s in [0, 1])
           _stump(layout.stumpRect(s), s == 0 ? 'A' : 'B', 'grove-stump-$s'),
+        if (round != null)
+          for (final s in [0, 1])
+            if (_game.melodyCardShown(s)) _buildMelodyCard(layout, s),
         if (round != null && !decide)
           for (final s in [0, 1]) ..._buildPair(layout, s),
         if (round != null && decide) ..._buildDecide(layout),
@@ -202,32 +205,98 @@ class _GroveScreenState extends State<GroveScreen> {
     ),
   );
 
+  /// Melody [side]'s card: out of its grove on the melody's last note, up
+  /// to its place, then a gentle bob — the SAME bob for both, whatever was
+  /// heard. Tapping it hears that melody again; it never turns it over.
+  /// It shows exactly the answering pair's card for its place.
+  Widget _buildMelodyCard(GroveLayout layout, int side) {
+    final round = _game.currentRound!;
+    final rect = layout.melodyCard(side);
+    final hit = layout.melodyHit(side);
+    final from = layout.emergeFrom(side) - rect.center;
+    final face = _GroveCard(
+      instrument: round.instrument,
+      variant: round.melodyVariant(side),
+      glow: _game.matched,
+    );
+    return Positioned.fromRect(
+      key: ValueKey('grove-melody-$side-${_game.currentPromptIndex}'),
+      rect: hit,
+      child: GestureDetector(
+        key: ValueKey('grove-melody-tap-$side'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _game.replaySide(side),
+        child: Center(
+          child:
+              SizedBox.fromSize(
+                    size: rect.size,
+                    child: _FlipCard(
+                      key: ValueKey('grove-flip-$side'),
+                      faceUp: _game.melodyFaceUp,
+                      delay: side == 0
+                          ? Duration.zero
+                          : GroveGameState.flipStagger,
+                      front: face,
+                      back: const _CardBack(),
+                    ),
+                  )
+                  .animate(
+                    delay: GroveGameState.emergeFlight,
+                    onPlay: (c) => c.repeat(reverse: true),
+                  )
+                  .moveY(
+                    begin: 0,
+                    end: -layout.upperCardHeight * 0.03,
+                    duration: const Duration(milliseconds: 1400),
+                    curve: Curves.easeInOut,
+                  )
+                  .animate()
+                  .move(
+                    begin: from,
+                    end: Offset.zero,
+                    duration: GroveGameState.emergeFlight,
+                    curve: Curves.easeOutCubic,
+                  )
+                  .scaleXY(
+                    begin: 0.3,
+                    end: 1,
+                    duration: GroveGameState.emergeFlight,
+                    curve: Curves.easeOutCubic,
+                  )
+                  .fadeIn(duration: const Duration(milliseconds: 200)),
+        ),
+      ),
+    );
+  }
+
   /// Stump [stump]'s pair: identical on the round's same-stump, different
-  /// on the other. The identical pair is ONE card region drawn twice.
+  /// on the other. The identical pair is ONE card region drawn twice. The
+  /// answering pair flies up under the melody cards; the other stays and
+  /// fades back.
   List<Widget> _buildPair(GroveLayout layout, int stump) {
     final round = _game.currentRound!;
-    final identical = stump == round.sameStump;
     final lit = _game.highlightStump == stump;
-    final answered = _game.answeredStump == stump;
+    final flown = _game.flownStump == stump;
+    final aside = _game.flownStump != null && !flown;
     return [
       for (final card in [0, 1])
         _placed(
           key: 'grove-card-$stump-$card',
-          rect: _answerShift(
-            layout.pairCard(stump, card),
-            card: card,
-            answered: answered,
-            together: identical,
-            layout: layout,
-          ),
-          child: GestureDetector(
-            onTap: () => _game.tapPair(stump),
-            child: _bouncing(
-              _game.bouncesOf(stump),
-              _GroveCard(
-                instrument: round.instrument,
-                variant: identical ? 0 : card,
-                glow: lit || answered,
+          rect: flown ? layout.answerCard(card) : layout.pairCard(stump, card),
+          child: AnimatedOpacity(
+            opacity: aside ? 0.4 : 1,
+            duration: GroveGameState.answerFlight,
+            child: GestureDetector(
+              onTap: () => _game.tapPair(stump),
+              child: _bouncing(
+                _game.bouncesOf(stump),
+                _GroveCard(
+                  instrument: round.instrument,
+                  variant: round.pairVariant(stump, card),
+                  // Lit on its stump (Observe), then with the melody cards
+                  // once the rows agree.
+                  glow: flown ? _game.matched : lit,
+                ),
               ),
             ),
           ),
@@ -235,42 +304,28 @@ class _GroveScreenState extends State<GroveScreen> {
     ];
   }
 
-  /// Explore's answer, shown on the pair: matching cards slide together,
-  /// different ones apart (spec §7).
-  Rect _answerShift(
-    Rect r, {
-    required int card,
-    required bool answered,
-    required bool together,
-    required GroveLayout layout,
-  }) {
-    if (!answered) return r;
-    final toward = card == 0 ? 1.0 : -1.0;
-    final dx = together ? toward * layout.cardGap : -toward * layout.cardGap;
-    return r.shift(Offset(dx, 0));
-  }
-
   List<Widget> _buildDecide(GroveLayout layout) {
     final round = _game.currentRound!;
     final placed = _game.placedCandidate;
     return [
-      // The reference, and the empty place beside it.
+      // The reference, and the empty place beside it: the row under the
+      // melody cards, the reference under melody A.
       _placed(
         key: 'grove-reference',
-        rect: layout.pedestalCard(0),
+        rect: layout.answerCard(0),
         child: _GroveCard(
           instrument: round.instrument,
           variant: round.referenceVariant,
-          glow: placed != null,
+          glow: _game.matched,
         ),
       ),
       if (placed == null)
         Positioned.fromRect(
-          rect: layout.pedestalCard(1),
+          rect: layout.answerCard(1),
           child: OrderingSlot(
             key: const ValueKey('grove-slot'),
             state: _hovering ? SlotState.hovering : SlotState.empty,
-            size: layout.cardSize,
+            size: layout.upperCardSize,
           ),
         ),
       for (final side in [0, 1]) _buildCandidate(layout, side),
@@ -279,20 +334,35 @@ class _GroveScreenState extends State<GroveScreen> {
 
   Widget _buildCandidate(GroveLayout layout, int side) {
     final round = _game.currentRound!;
+    final placed = _game.placedCandidate;
     final card = _GroveCard(
       instrument: round.instrument,
       variant: round.candidateVariant(side),
-      glow: _game.placedCandidate == side,
+      glow: placed == side && _game.matched,
     );
-    if (_game.placedCandidate == side) {
+    if (placed == side) {
       return _placed(
         key: 'grove-candidate-$side',
-        rect: layout.pedestalCard(1),
+        rect: layout.answerCard(1),
         child: card,
       );
     }
+    if (placed != null) {
+      // The one not chosen stays on its stump and fades back.
+      return _placed(
+        key: 'grove-candidate-$side',
+        rect: layout.candidateCard(side),
+        child: AnimatedOpacity(
+          opacity: 0.4,
+          duration: GroveGameState.answerFlight,
+          child: card,
+        ),
+      );
+    }
     final rect = layout.candidateCard(side);
-    final slot = {0: layout.pedestalCard(1)};
+    // The place to land is judged by the slot's centre, with the
+    // stump card's generous radius: the whole space under melody B.
+    final slot = {0: layout.answerCard(1)};
     final radius = DropSnap.radiusFor(layout.cardWidth);
     int? landsOn(Offset globalTopLeft) {
       final scene = _sceneKey.currentContext?.findRenderObject();
@@ -357,7 +427,7 @@ class _GroveScreenState extends State<GroveScreen> {
   }) => AnimatedPositioned.fromRect(
     key: ValueKey(key),
     rect: rect,
-    duration: const Duration(milliseconds: 450),
+    duration: GroveGameState.answerFlight,
     curve: Curves.easeOutBack,
     child: child,
   );
@@ -410,7 +480,7 @@ class _GroveScreenState extends State<GroveScreen> {
       width: width,
       bottom: layout.screen.height - layout.feetY,
       child: GestureDetector(
-        // Hear both melodies again. Never a word: the Grove is silent.
+        // Hear both melodies again.
         onTap: _game.replay,
         child: Align(
           alignment: Alignment.bottomCenter,
@@ -488,6 +558,88 @@ class _GroveCard extends StatelessWidget {
   }
 }
 
+/// The universal card back (Cooper, 2026-12-04): ONE picture for every
+/// face-down card, so no back can say what is under it. His sheet holds
+/// the design twice; only the left one is used.
+class _CardBack extends StatelessWidget {
+  const _CardBack();
+
+  @override
+  Widget build(BuildContext context) => const ArtImage('card.back');
+}
+
+/// A card that turns over: its [back] while [faceUp] is false, then a turn
+/// about the vertical axis to its [front], [delay] after [faceUp] goes
+/// true. Never turns back within a round (a fresh key each round).
+class _FlipCard extends StatefulWidget {
+  final bool faceUp;
+  final Duration delay;
+  final Widget front;
+  final Widget back;
+
+  const _FlipCard({
+    super.key,
+    required this.faceUp,
+    required this.delay,
+    required this.front,
+    required this.back,
+  });
+
+  @override
+  State<_FlipCard> createState() => _FlipCardState();
+}
+
+class _FlipCardState extends State<_FlipCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _turn = AnimationController(
+    vsync: this,
+    duration: GroveGameState.flipTime,
+    value: widget.faceUp ? 1 : 0,
+  );
+  Timer? _delay;
+
+  @override
+  void didUpdateWidget(_FlipCard old) {
+    super.didUpdateWidget(old);
+    if (widget.faceUp && !old.faceUp) {
+      _delay?.cancel();
+      _delay = Timer(widget.delay, () {
+        if (mounted) _turn.forward();
+      });
+    } else if (!widget.faceUp && old.faceUp) {
+      _delay?.cancel();
+      _turn.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _delay?.cancel();
+    _turn.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _turn,
+    builder: (context, _) {
+      final t = Curves.easeInOut.transform(_turn.value);
+      final angle = t * math.pi;
+      final showFront = angle > math.pi / 2;
+      return Transform(
+        alignment: Alignment.center,
+        transform: Matrix4.identity()
+          ..setEntry(3, 2, 0.0015)
+          ..rotateY(showFront ? angle - math.pi : angle),
+        child: KeyedSubtree(
+          key: ValueKey(showFront ? 'front' : 'back'),
+          child: showFront ? widget.front : widget.back,
+        ),
+      );
+    },
+  );
+}
+
 /// Cooper's level picker: the Grove is a dev-profile play-test for now.
 class _LevelGate extends StatefulWidget {
   final void Function(AgencyStage stage, GroveTier tier) onStart;
@@ -509,7 +661,7 @@ class _LevelGateState extends State<_LevelGate> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Same or Different (silent)', style: AppTypography.heading2),
+              Text('Same or Different', style: AppTypography.heading2),
               const SizedBox(height: AppSpacing.md),
               // The tier: which kind of difference the "different" pairs
               // have (MATCHING_GROVE_SPEC.md §13).

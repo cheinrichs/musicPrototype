@@ -16,9 +16,11 @@ import '../../../ui/components/answer_bubble.dart';
 /// Observe and Explore: two stumps, a whole PAIR of cards on each, Piper at
 /// the left and Clef at the right, both facing in.
 ///
-/// Decide: a raised PEDESTAL at the back (a stump, scaled up — Cooper,
-/// 2026-11-29) holding the reference card and the empty place, and the two
-/// stumps in front holding one candidate each.
+/// Above the stumps, under the top bar (the Melody Cards redesign, Cooper
+/// 2026-12-04): the two MELODY CARDS side by side, and beneath them the
+/// row where the answer lands. Decide's reference card and empty place are
+/// that row; its two stumps hold one candidate each. The raised pedestal
+/// is retired.
 ///
 /// Character size is THIS SCREEN'S (A2: never matched to another game).
 class GroveLayout {
@@ -83,7 +85,10 @@ class GroveLayout {
   double get _stumpGap => screen.width * 0.03;
 
   /// The ground line: where the stumps' tops sit.
-  double get stumpTopY => screen.height * 0.62;
+  ///
+  /// 0.68 (was 0.62): lower, so the melody cards and the row beneath them
+  /// fit above the stumps' cards (the Melody Cards redesign).
+  double get stumpTopY => screen.height * 0.68;
 
   // ---- the cards ----
 
@@ -146,52 +151,68 @@ class GroveLayout {
 
   Offset bubbleCentre(int stump) => Offset(stumpX(stump), bubbleCentreY);
 
-  // ---- Decide ----
+  // ---- the melody cards and the row beneath them (Cooper, 2026-12-04) ----
 
-  /// The pedestal's scale against a lower stump. Its top must hold TWO
-  /// cards side by side — the reference and the empty place — with room
-  /// either side.
-  static const double pedestalScale = 1.15;
+  /// Where the two rows begin: just under the top bar.
+  double get _upperTop => insets.top + SceneLayout.topBarClearance + 4;
 
-  double get pedestalWidth => stumpWidth * pedestalScale;
-  double get pedestalHeight => pedestalWidth * stumpArt.height / stumpArt.width;
+  /// Between the melody cards and the row beneath them.
+  double get rowGap => screen.height * 0.016;
 
-  /// The pedestal stands farther back, so its base is higher on the screen
-  /// than the lower stumps': its top sits this far above theirs.
-  double get pedestalRise => cardHeight * 0.95;
+  /// The two upper rows' card height: the stumps' card size where there is
+  /// room, smaller where there isn't (the SE) — never the stump cards'
+  /// size bought by pushing them down.
+  double get upperCardHeight {
+    final room = (cardFootY - cardHeight) - _upperTop - rowGap - rowGap;
+    return math.min(cardHeight, room / 2);
+  }
 
-  double get pedestalTopY => stumpTopY - pedestalRise;
+  double get upperCardWidth => upperCardHeight * cardAspect;
+  Size get upperCardSize => Size(upperCardWidth, upperCardHeight);
 
-  Rect get pedestalRect => Rect.fromLTWH(
-    screen.width / 2 -
-        pedestalWidth / 2 +
-        (_bandLeft + _bandRight - screen.width) / 2,
-    pedestalTopY,
-    pedestalWidth,
-    pedestalHeight,
+  /// Wide enough that the two melody cards' tap areas never overlap, even
+  /// where the cards are under the touch floor ([melodyHit]).
+  double get _upperGap =>
+      math.max(upperCardWidth * 0.12, minTouchTarget - upperCardWidth);
+
+  /// The middle of the band between the characters: the rows' centre.
+  double get bandCentreX => (_bandLeft + _bandRight) / 2;
+
+  Rect _upperCard(int place, double top) => Rect.fromLTWH(
+    bandCentreX -
+        _upperGap / 2 -
+        upperCardWidth +
+        place * (upperCardWidth + _upperGap),
+    top,
+    upperCardWidth,
+    upperCardHeight,
   );
 
-  double get pedestalX => pedestalRect.center.dx;
+  /// Melody [side]'s card (0: melody A, from the left grove; 1: melody B).
+  Rect melodyCard(int side) => _upperCard(side, _upperTop);
 
-  /// The pedestal's usable top, for the two cards: how wide it is.
-  double get pedestalTopWidth => pedestalWidth * stumpTopShare;
-
-  double get _pedestalFootY =>
-      pedestalTopY + pedestalHeight * stumpFootFraction;
-
-  /// The reference card (0) and the empty place (1), on the pedestal.
-  Rect pedestalCard(int place) {
-    final left = pedestalX - pairWidth / 2 + place * (cardWidth + cardGap);
-    return Rect.fromLTWH(
-      left,
-      _pedestalFootY - cardHeight,
-      cardWidth,
-      cardHeight,
+  /// A melody card's tap area: at least the touch floor each way, centred
+  /// on the card, however small the SE makes the card itself.
+  Rect melodyHit(int side) {
+    final c = melodyCard(side);
+    return Rect.fromCenter(
+      center: c.center,
+      width: math.max(c.width, minTouchTarget),
+      height: math.max(c.height, minTouchTarget),
     );
   }
 
-  /// Candidate [side]'s card, alone on lower stump [side] — pushed out to
-  /// the stump's outer half, clear of the pedestal behind.
+  /// The row beneath the melody cards: where the answer pair lands
+  /// (Observe, Explore), and Decide's reference card (0) and empty place
+  /// (1). Place 0 sits under melody A, so a flip reads left to right.
+  Rect answerCard(int place) =>
+      _upperCard(place, _upperTop + upperCardHeight + rowGap);
+
+  /// Where melody [side]'s card comes out from among the trunks: its
+  /// grove's middle note spot, so the card rises where the notes do.
+  Offset emergeFrom(int side) => noteSpots(side)[1];
+
+  /// Decide: candidate [side]'s card, alone in the middle of stump [side].
   Rect candidateCard(int side) => Rect.fromLTWH(
     stumpX(side) - cardWidth / 2,
     cardFootY - cardHeight,

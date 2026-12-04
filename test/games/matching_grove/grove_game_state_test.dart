@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:ear_trainer/audio/sfx_type.dart';
@@ -113,22 +112,33 @@ void main() {
     expect(await trace(true), await trace(false));
   });
 
-  testWidgets('Observe: the pair that shows the answer lights up once both '
-      'have played; the arrow comes once BOTH pairs are touched; no tap '
-      'advances', (tester) async {
+  testWidgets('Observe: the answering pair lights up once both have played; '
+      'tapping IT flies it up under the melody cards, the rows glow, then '
+      'the arrow; the other pair only bounces; nothing advances alone', (
+    tester,
+  ) async {
     final audio = _FakeGrove();
     final game = _game(audio)..startGame();
     await tester.pump();
     expect(game.highlightStump, isNull);
+    expect(game.melodyFaceUp, isTrue, reason: 'Observe: face up');
     await tester.pump(_comparison);
-    expect(game.highlightStump, game.currentRound!.answerStump);
+    final answer = game.currentRound!.answerStump;
+    expect(game.highlightStump, answer);
     for (var i = 0; i < 6; i++) {
-      game.tapPair(0);
+      game.tapPair(1 - answer);
     }
+    expect(game.bouncesOf(1 - answer), 6);
+    expect(game.flownStump, isNull);
     expect(game.showArrow, isFalse);
-    expect(game.currentPromptIndex, 0);
-    game.tapPair(1);
+    game.tapPair(answer);
+    expect(game.flownStump, answer);
     expect(game.showArrow, isTrue);
+    expect(game.matched, isFalse, reason: 'still flying');
+    await tester.pump(GroveGameState.answerFlight);
+    expect(game.matched, isTrue);
+    await tester.pump(const Duration(seconds: 10));
+    expect(game.currentPromptIndex, 0, reason: 'never advances on its own');
     game.tapArrow();
     expect(game.currentPromptIndex, 1);
     expect(game.records.single.firstResponseCorrect, isNull);
@@ -164,27 +174,35 @@ void main() {
     game.popBubble(1 - answer);
     game.popBubble(1 - answer);
     expect(game.wigglesOf(1 - answer), 3);
-    expect(audio.sfx, isEmpty, reason: 'silent: no nudge, no sound');
+    expect(audio.sfx, isEmpty, reason: 'a wrong pop makes no sound');
     game.popBubble(answer);
     expect(game.burstStump, answer);
     await tester.pump(GroveGameState.bubbleBurst);
-    expect(game.answeredStump, answer);
-    expect(audio.sfx, [SfxType.correct]);
+    expect(game.flownStump, answer, reason: 'the pair flies up');
+    expect(audio.sfx, isEmpty, reason: 'the chime waits for the rows');
     final r = game.records.single;
     expect(r.firstResponseCorrect, isFalse);
     expect(r.wrongTapCount, 3);
     expect(r.notesHeardBeforeFirstResponse, isTrue);
-    await tester.pump(GroveGameState.celebration);
+    await tester.pump(GroveGameState.answerFlight);
+    expect(game.matched, isTrue);
+    expect(audio.sfx, [SfxType.correct]);
+    expect(game.revealed, isFalse, reason: 'face up already: no turn');
+    await tester.pump(GroveGameState.matchedHold);
     expect(game.currentPromptIndex, 1);
     await tester.pump(_comparison);
     game.dispose();
   });
 
-  testWidgets('Decide: a tap never answers; a wrong drop slides back with '
-      'no word; the right one completes the pair', (tester) async {
+  testWidgets('Decide: face-down melody cards; a tap never answers; a wrong '
+      'drop slides back with no word and turns NOTHING over; the right one '
+      'completes the pair, then the cards turn and the rows glow', (
+    tester,
+  ) async {
     final audio = _FakeGrove();
     final game = _game(audio, stage: AgencyStage.decide)..startGame();
     await tester.pump(_comparison);
+    expect(game.melodyFaceUp, isFalse);
     final answer = game.currentRound!.answerCandidate;
     game.tapCandidate(0);
     game.tapCandidate(1);
@@ -192,11 +210,20 @@ void main() {
     game.dropCandidate(1 - answer);
     expect(game.wrongDrops, 1);
     expect(game.placedCandidate, isNull);
+    expect(game.melodyFaceUp, isFalse, reason: 'only a right answer turns');
     expect(audio.sfx, isEmpty);
     game.dropCandidate(answer);
     expect(game.placedCandidate, answer);
     expect(game.records.single.firstResponseCorrect, isFalse);
-    await tester.pump(GroveGameState.celebration);
+    expect(game.melodyFaceUp, isFalse, reason: 'the card flies in first');
+    await tester.pump(GroveGameState.answerFlight);
+    expect(game.revealed, isTrue);
+    expect(game.melodyFaceUp, isTrue);
+    expect(game.matched, isFalse, reason: 'still turning');
+    await tester.pump(GroveGameState.flipTime + GroveGameState.flipStagger);
+    expect(game.matched, isTrue);
+    expect(audio.sfx, [SfxType.correct]);
+    await tester.pump(GroveGameState.matchedHold);
     expect(game.currentPromptIndex, 1);
     await tester.pump(_comparison);
     game.dispose();
@@ -213,7 +240,9 @@ void main() {
     final r = game.records.single;
     expect(r.notesHeardBeforeFirstResponse, isFalse);
     expect(r.waitedForPlaythrough, isFalse);
-    await tester.pump(GroveGameState.celebration + _comparison);
+    await tester.pump(
+      GroveGameState.celebrationFor(turnsOver: true) + _comparison,
+    );
     game.dispose();
   });
 
@@ -258,23 +287,42 @@ void main() {
     game.dispose();
   });
 
-  test('SILENT MEANS SILENT: no Grove code can reach a voice line, a nudge '
-      'or any speech (Cooper, 2026-11-29)', () {
-    final banned = RegExp(
-      r'VoiceLine|playVoiceLine|NudgePool|NudgeSpeaker|SpokenLine|'
-      r'voice_line\.dart|nudges\.dart|playClip',
+  testWidgets('a melody card comes out on its melody\'s LAST NOTE, once a '
+      'round: a replay makes no new card', (tester) async {
+    final audio = _FakeGrove();
+    final game = _game(audio)..startGame();
+    await tester.pump();
+    expect(game.melodyCardShown(0), isFalse);
+    await tester.pump(
+      GroveGameState.emergeAt - const Duration(milliseconds: 10),
     );
-    for (final f
-        in Directory('lib/games/matching_grove')
-            .listSync(recursive: true)
-            .whereType<File>()
-            .where((f) => f.path.endsWith('.dart'))) {
-      // Code only: the docs may say what is NOT here.
-      final code = f
-          .readAsLinesSync()
-          .where((l) => !l.trimLeft().startsWith('//'))
-          .join('\n');
-      expect(code.contains(banned), isFalse, reason: f.path);
+    expect(game.melodyCardShown(0), isFalse);
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(game.melodyCardShown(0), isTrue);
+    expect(game.melodyCardShown(1), isFalse);
+    await tester.pump(_comparison);
+    expect(game.melodyCardShown(1), isTrue);
+    game.replaySide(0);
+    await tester.pump(_comparison);
+    expect(game.melodyCardShown(0), isTrue);
+    game.dispose();
+  });
+
+  test('THE MELODY CARDS ARE EXACTLY THE ANSWERING PAIR, in order: the '
+      'Observe/Explore pair, and Decide\'s reference + right candidate', () {
+    for (var seed = 0; seed < 40; seed++) {
+      final game = _game(_FakeGrove(), seed: seed)..startGame();
+      final r = game.currentRound!;
+      for (final c in [0, 1]) {
+        expect(r.pairVariant(r.answerStump, c), r.melodyVariant(c));
+      }
+      expect(r.referenceVariant, r.melodyVariant(0));
+      expect(r.candidateVariant(r.answerCandidate), r.melodyVariant(1));
+      // The two pairs differ: one identical, one not.
+      expect(r.pairVariant(r.sameStump, 0), r.pairVariant(r.sameStump, 1));
+      final other = 1 - r.sameStump;
+      expect(r.pairVariant(other, 0) == r.pairVariant(other, 1), isFalse);
+      game.dispose();
     }
   });
 }

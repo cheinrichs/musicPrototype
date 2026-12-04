@@ -27,13 +27,40 @@ void main() {
         expect(l.stumpRect(0).right, lessThan(l.stumpRect(1).left));
       });
 
-      test('a pair fits its stump\'s top; the pedestal\'s top holds TWO '
-          'cards side by side', () {
+      test('a pair fits its stump\'s top', () {
         expect(
           l.pairWidth,
           lessThanOrEqualTo(l.stumpWidth * GroveLayout.stumpTopShare + 0.01),
         );
-        expect(l.pairWidth, lessThan(l.pedestalTopWidth));
+      });
+
+      test('the melody cards and the row beneath them sit under the top bar '
+          'and above the stumps\' cards, between the characters', () {
+        final top = insets.top + 56;
+        for (final p in [0, 1]) {
+          expect(l.melodyCard(p).top, greaterThanOrEqualTo(top));
+          expect(l.answerCard(p).top, greaterThan(l.melodyCard(p).bottom));
+          for (final s in [0, 1]) {
+            expect(
+              l.answerCard(p).bottom,
+              lessThanOrEqualTo(l.pairCard(s, 0).top),
+            );
+          }
+          expect(l.melodyHit(p).width, greaterThanOrEqualTo(64));
+          expect(l.melodyHit(p).height, greaterThanOrEqualTo(64));
+        }
+        expect(l.melodyCard(0).right, lessThan(l.melodyCard(1).left));
+        expect(l.melodyHit(0).right, lessThanOrEqualTo(l.melodyHit(1).left));
+        expect(
+          l.melodyCard(0).left,
+          greaterThan(l.piperCentreX + l.piperWidth / 2),
+        );
+        expect(
+          l.melodyCard(1).right,
+          lessThan(l.clefCentreX - l.clefWidth / 2),
+        );
+        // The place under melody A is under it, to the pixel.
+        expect(l.answerCard(0).center.dx, l.melodyCard(0).center.dx);
       });
 
       test('both bubbles at ONE height, clear of the top bar', () {

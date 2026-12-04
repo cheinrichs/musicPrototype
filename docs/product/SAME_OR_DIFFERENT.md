@@ -363,3 +363,38 @@ Note: because the cards are symbolic (they say nothing about which
 instrument played), the card instrument and the audio instrument need not
 match in principle. Spec §4 does keep one instrument type across the cards
 within a trial.
+
+## ⚠️ MELODY CARDS — Cooper's redesign (2026-12-04), which overrides the layouts above
+
+Cooper's written design ("SongStone — Matching Game Design Revision: Melody
+Cards", 2026-12-04) plus his answers the same evening. Built 2026-12-04.
+
+- **Each melody becomes a card.** On its LAST NOTE (the template's third
+  onset, 920 ms in) a card rises out of its grove and floats up to the top
+  of the meadow: melody A on the left, B on the right. It then bobs. The
+  cards are EXACTLY the answering pair, in order (`GroveRound.melodyVariant`):
+  the same sprite twice for a match, the reference then the other variant
+  for a difference.
+- **Under them, a row:** where the answering pair lands (Observe, Explore),
+  and Decide's reference card (under melody A) and empty place (under B).
+  The raised pedestal (§5's triangle, then Cooper's 2026-11-29 pedestal) is
+  RETIRED. Two stumps at every level, as amendment A1 wanted.
+- **Observe:** cards face up; the answering pair lights up (the A0
+  highlight is KEPT); tapping it flies it up under the melody cards and the
+  rows glow; THEN the arrow. The other pair only bounces.
+- **Explore:** bubbles below each pair; the FIRST POP answers (card 231,
+  kept by Cooper). ⚠️ Cards FACE UP (Cooper: "maybe Explore should be face
+  up"; `GroveGameState.exploreFaceUp`): a child can answer by eye, so
+  Explore's answers must not be read as hearing.
+- **Decide:** cards FACE DOWN (the universal card back,
+  `assets/images/journey/card_back_pair.png`, Cooper's art, left copy
+  only). Drag a candidate to the place. Right: it flies in, the melody cards
+  turn left then right, the rows glow. Wrong: it slides back silently and
+  NOTHING turns (card 212): only a right answer is ever turned over.
+- **Timings (starting values):** card float 700 ms; answer flight 600 ms;
+  each turn 400 ms, the right card 150 ms after the left; glow held
+  1200 ms. A match and a difference get the same payoff.
+- **Replay:** tap a melody card (or its grove) for that melody alone; it
+  never turns a card or makes another. Tap a character for both.
+- **The SE:** the two upper rows are smaller than the stump cards there
+  (about 45 pt wide); a melody card's tap area is padded to the 64 pt floor.

@@ -72,8 +72,9 @@ class GroveRound {
   /// tied to a character (spec §3).
   final int sameStump;
 
-  /// Decide: which card variant (0 or 1, the sheet's left or right card) is
-  /// the reference on the pedestal (spec §8: it varies between trials).
+  /// Which card variant (0 or 1, the sheet's left or right card) every
+  /// pair starts from: Decide's reference card, and the first card of both
+  /// pairs at Observe and Explore (spec §8: it varies between trials).
   final int referenceVariant;
 
   /// Decide: which lower stump (0 left, 1 right) holds the candidate that is
@@ -98,6 +99,19 @@ class GroveRound {
   /// Decide's answer: the lower stump whose card completes the pair as
   /// heard — the twin when the melodies matched, the other when not.
   int get answerCandidate => same ? twinCandidate : 1 - twinCandidate;
+
+  /// Observe and Explore: card [card] (0 left, 1 right) of stump [stump]'s
+  /// pair. Both pairs start from [referenceVariant] (it varies between
+  /// trials, spec §8): the identical pair is it twice, the different pair
+  /// it and then the other variant.
+  int pairVariant(int stump, int card) =>
+      stump == sameStump || card == 0 ? referenceVariant : 1 - referenceVariant;
+
+  /// Melody [side]'s card: EXACTLY the answering pair's card for that
+  /// place (Cooper, 2026-12-04: "including their left-to-right ordering")
+  /// — at Decide, the reference and the right candidate alike.
+  int melodyVariant(int side) =>
+      same || side == 0 ? referenceVariant : 1 - referenceVariant;
 
   /// The card variant on lower stump [side] at Decide.
   int candidateVariant(int side) =>

@@ -9,29 +9,42 @@ import '../../../models/game_status.dart';
 import '../../../models/round_set_length.dart';
 import '../../high_low/models/round_instrumentation.dart';
 import '../audio/grove_audio.dart';
+import '../audio/melody_renderer.dart';
 import '../models/grove_round.dart';
 
 /// The Matching Grove (MATCHING_GROVE_SPEC.md): two melodies from the
 /// hidden groves, and the cards that show whether they matched.
 ///
-/// ⚠️ SILENT BY DESIGN (Cooper, 2026-11-29: "play the matching meadow game
-/// without the voice lines … that may help me clarify what needs to be
-/// explicitly said"). NO character speech of any kind — not a nudge, not a
-/// giggle, not a placeholder. Adult captions in the top bar only. The only
-/// sounds are the melodies and the app's success chime. Anything spoken
-/// here would corrupt the test: the apparatus must teach the task alone.
+/// **Voice:** silent from 2026-11-29 (Cooper's play-test without lines)
+/// until 2026-12-04, when he brought the character lines back ("character
+/// lines can be added to Grove"). Its own lines are not recorded yet.
 ///
-/// - **Observe:** the melodies play, then the pair that shows the answer
-///   lights up. The child taps the pairs freely; once both have been
-///   touched, the earned arrow moves on. Nothing they tap advances.
-/// - **Explore:** a bubble over each stump's pair, asleep until both
-///   melodies have played, then awake together. The FIRST POP is the answer
-///   (card 231, as the other two games). Right: the bubble bursts and the
-///   pair shows it (matching cards slide together, different ones apart).
-///   Wrong: a wiggle, nothing else — and, silent, no nudge.
-/// - **Decide:** drag a candidate card onto the empty place beside the
-///   reference. Right: it snaps in. Wrong: it slides back, with no comment
-///   (card 212, control of error).
+/// **MELODY CARDS (Cooper's redesign, 2026-12-04).** Each melody becomes a
+/// card: on its LAST NOTE a card comes out of its grove and floats up to
+/// the top of the meadow, A on the left, B on the right. The cards show
+/// exactly the pair that answers — the same sprite twice for a match, the
+/// two variants for a difference, in that order — so the answer, once
+/// given, sits under them and visibly agrees.
+///
+/// - **Observe:** the melody cards come out FACE UP and the answering pair
+///   lights up. Tapping it flies it up under the melody cards and the two
+///   rows glow together; then the earned arrow. The other pair only
+///   bounces. Nothing advances on its own.
+/// - **Explore:** a bubble below each stump's pair, asleep until both
+///   melodies have played. The FIRST POP is the answer (card 231, as the
+///   other two games; Cooper kept the bubbles). Right: the bubble bursts,
+///   the pair flies up under the melody cards, both rows glow. Wrong: a
+///   wiggle, nothing else. ⚠️ FACE UP for now ([exploreFaceUp], Cooper's
+///   "maybe Explore should be face up"): the child CAN answer by eye here.
+/// - **Decide:** the melody cards come out FACE DOWN. The reference card
+///   and the empty place are the row beneath them; a candidate stands on
+///   each stump. Drag one to the place. Right: it snaps in, the melody
+///   cards flip (left, then right) and the rows glow. Wrong: it slides
+///   back, with no comment, and the cards stay down (card 212, control of
+///   error): only a right answer is ever turned over.
+///
+/// Tapping a melody card (or its grove) hears that melody again, and never
+/// turns it over or makes another card. Tapping a character hears both.
 ///
 /// ⚠️ NOT COUNTED YET: a Grove set does not reach `GameSession`, so it never
 /// moves a child's agency or level. It is Cooper's play-test.
@@ -65,12 +78,35 @@ class GroveGameState extends ChangeNotifier {
   /// The quiet between melody A and melody B.
   static const melodyGap = Duration(milliseconds: 700);
 
-  /// How long a resolved round shows its answer before the next.
-  static const celebration = Duration(milliseconds: 1800);
-
   /// A popped bubble's burst, before the pair answers
   /// (`AnswerBubble.burstDuration`).
   static const bubbleBurst = Duration(milliseconds: 520);
+
+  /// ⚠️ Explore's melody cards come out face up (Cooper, 2026-12-04:
+  /// "maybe Explore should be face up"). His written design had them face
+  /// down, with the flip as Explore's payoff. Face up, a child can match
+  /// the pair by EYE, so when the Grove starts counting, Explore's answers
+  /// must not be read as hearing. One switch either way.
+  static const bool exploreFaceUp = true;
+
+  /// When a melody's card comes out: on its last note (Cooper: "toward the
+  /// end of each melody"), from the one rhythm template every melody uses.
+  static final Duration emergeAt =
+      MelodyTemplate.standard.spacing * (groveMelodyLength - 1);
+
+  /// A melody card's float from its grove to its place.
+  static const emergeFlight = Duration(milliseconds: 700);
+
+  /// The answer flying up from its stump (a pair, or Decide's candidate
+  /// into the place), before anything turns over.
+  static const answerFlight = Duration(milliseconds: 600);
+
+  /// One card's turn, and the wait before the right-hand card starts.
+  static const flipTime = Duration(milliseconds: 400);
+  static const flipStagger = Duration(milliseconds: 150);
+
+  /// How long the two agreeing rows glow before the next round.
+  static const matchedHold = Duration(milliseconds: 1200);
 
   final List<GroveRound> _rounds = [];
   int _index = 0;
@@ -82,7 +118,11 @@ class GroveGameState extends ChangeNotifier {
   GroveMelody? _b;
   int? _playingSide;
   bool _heardBoth = false;
-  final Set<int> _touched = {};
+  final List<bool> _emerged = [false, false];
+  final List<Timer?> _emergeTimers = [null, null];
+  bool _flown = false;
+  bool _revealed = false;
+  bool _matched = false;
   final List<int> _bounces = [0, 0, 0, 0];
   int? _burstStump;
   final List<int> _wiggles = [0, 0];
@@ -120,12 +160,33 @@ class GroveGameState extends ChangeNotifier {
       ? currentRound?.answerStump
       : null;
 
-  /// Observe: the earned arrow, once both pairs have been touched.
+  /// Observe: the earned arrow, once the lit pair has been flown up.
   bool get showArrow =>
-      agencyStage == AgencyStage.observe &&
-      _heardBoth &&
-      _touched.length >= 2 &&
-      !_resolved;
+      agencyStage == AgencyStage.observe && _flown && !_resolved;
+
+  /// Whether melody [side]'s card has come out of its grove.
+  bool melodyCardShown(int side) => _emerged[side];
+
+  /// Whether the melody cards show their faces: always at Observe, at
+  /// Explore per [exploreFaceUp], at Decide only once a right answer has
+  /// turned them over.
+  bool get melodyFaceUp => switch (agencyStage) {
+    AgencyStage.observe => true,
+    AgencyStage.explore => exploreFaceUp || _revealed,
+    AgencyStage.decide => _revealed,
+  };
+
+  /// Whether the cards were face down and a right answer turned them.
+  bool get revealed => _revealed;
+
+  /// Observe, Explore: the stump whose pair has flown up under the melody
+  /// cards.
+  int? get flownStump => _flown && agencyStage != AgencyStage.decide
+      ? currentRound?.answerStump
+      : null;
+
+  /// The two rows agree, and glow together: the round's payoff.
+  bool get matched => _matched;
 
   /// Bumped at each tap on [index] (0, 1: the stumps' pairs; 2, 3: Decide's
   /// candidates) — a little bounce, nothing more.
@@ -149,11 +210,6 @@ class GroveGameState extends ChangeNotifier {
   /// The round is answered (or Observe's arrow taken) and on its way out.
   bool get resolved => _resolved;
 
-  /// Explore: the stump whose pair answered, while it shows it.
-  int? get answeredStump => agencyStage == AgencyStage.explore && _resolved
-      ? currentRound?.answerStump
-      : null;
-
   /// Decide: the candidate placed beside the reference, once right.
   int? get placedCandidate => _placed;
 
@@ -170,7 +226,7 @@ class GroveGameState extends ChangeNotifier {
   String? get captionText {
     if (currentRound == null) return null;
     return switch (agencyStage) {
-      AgencyStage.observe => 'Watch which cards light up.',
+      AgencyStage.observe => 'Tap the cards that light up.',
       AgencyStage.explore => 'Same tunes? Pop a bubble.',
       AgencyStage.decide => 'Finish the pair you heard.',
     };
@@ -198,7 +254,14 @@ class GroveGameState extends ChangeNotifier {
     _release();
     _playingSide = null;
     _heardBoth = false;
-    _touched.clear();
+    for (final t in _emergeTimers) {
+      t?.cancel();
+    }
+    _emergeTimers.fillRange(0, 2, null);
+    _emerged.fillRange(0, 2, false);
+    _flown = false;
+    _revealed = false;
+    _matched = false;
     _bounces.fillRange(0, _bounces.length, 0);
     _burstStump = null;
     _wiggles.fillRange(0, 2, 0);
@@ -241,21 +304,45 @@ class GroveGameState extends ChangeNotifier {
     if (a == null || b == null) return;
     _status = GameStatus.playing;
     _playingSide = 0;
+    _armEmerge(0);
     notifyListeners();
     await _audio.play(a);
     if (token != _token) return;
+    _emerge(0);
     _playingSide = null;
     notifyListeners();
     await _wait(melodyGap);
     if (token != _token) return;
     _playingSide = 1;
+    _armEmerge(1);
     notifyListeners();
     await _audio.play(b);
     if (token != _token) return;
+    _emerge(1);
     _playingSide = null;
     _heardBoth = true;
     _status = GameStatus.awaitingInput;
     notifyListeners();
+  }
+
+  /// Melody [side]'s card comes out on its last note — once a round: a
+  /// replay never makes another card.
+  void _armEmerge(int side) {
+    if (_emerged[side]) return;
+    _emergeTimers[side]?.cancel();
+    final round = _index;
+    _emergeTimers[side] = Timer(emergeAt, () {
+      if (round != _index || _disposed) return;
+      _emerge(side);
+      notifyListeners();
+    });
+  }
+
+  /// Out now, if not already (also when the melody has ended, should the
+  /// timer not have fired: the card never waits on a late clock).
+  void _emerge(int side) {
+    _emergeTimers[side]?.cancel();
+    _emerged[side] = true;
   }
 
   Future<void> _wait(Duration d) {
@@ -275,16 +362,31 @@ class GroveGameState extends ChangeNotifier {
 
   // ---- the child ----
 
-  /// A tap on a stump's pair (0 or 1): a bounce. At Observe it counts toward
-  /// the arrow; at no stage does it answer.
+  /// A tap on a stump's pair (0 or 1): a bounce. At Observe, the lit pair
+  /// flies up under the melody cards (once both have played); at no stage
+  /// does a tap answer.
   void tapPair(int stump) {
     if (_status == GameStatus.notStarted || _status == GameStatus.completed) {
       return;
     }
-    _bounces[stump]++;
-    if (agencyStage == AgencyStage.observe && !_resolved) _touched.add(stump);
+    if (stump == highlightStump && !_flown && !_resolved) {
+      _flown = true;
+      final token = _token;
+      _sceneTimer?.cancel();
+      _sceneTimer = Timer(answerFlight, () {
+        if (token != _token || _disposed) return;
+        _matched = true;
+        notifyListeners();
+      });
+    } else if (!(_flown && stump == highlightStump)) {
+      _bounces[stump]++;
+    }
     notifyListeners();
   }
+
+  /// Observe's fly-up glow, kept apart from [_timer] (the melodies' gap):
+  /// a replay mid-flight must not cancel the glow.
+  Timer? _sceneTimer;
 
   /// Decide: a tap on a candidate (0 or 1) — a bounce, never an answer.
   void tapCandidate(int side) {
@@ -389,24 +491,51 @@ class GroveGameState extends ChangeNotifier {
     if (_status == GameStatus.playing) _waitedForPlaythrough = false;
   }
 
+  /// A right answer: it flies up (the pair, or the candidate into the
+  /// place), the melody cards turn over if they were down, the two rows
+  /// glow together with the chime, and the round moves on. A match and a
+  /// difference get exactly the same payoff.
   void _resolve() {
     final round = currentRound;
     if (round == null || _resolved) return;
     _resolved = true;
     _audio.stop();
-    _audio.playSfx(SfxType.correct);
     _correct++;
     _record();
     final token = ++_token;
     _status = GameStatus.showingFeedback;
     _playingSide = null;
+    // Both cards are out by now (an answer needs both melodies heard), but
+    // never reveal over an empty place.
+    _emerge(0);
+    _emerge(1);
+    if (agencyStage != AgencyStage.decide) _flown = true;
     notifyListeners();
-    _timer?.cancel();
-    _timer = Timer(celebration, () {
-      if (token != _token) return;
-      _advance();
-    });
+    unawaited(_celebrate(token));
   }
+
+  Future<void> _celebrate(int token) async {
+    await _wait(answerFlight);
+    if (token != _token) return;
+    if (!melodyFaceUp) {
+      _revealed = true;
+      notifyListeners();
+      await _wait(flipTime + flipStagger);
+      if (token != _token) return;
+    }
+    _matched = true;
+    _audio.playSfx(SfxType.correct);
+    notifyListeners();
+    await _wait(matchedHold);
+    if (token != _token) return;
+    _advance();
+  }
+
+  /// From a right answer to the next round, end to end.
+  static Duration celebrationFor({required bool turnsOver}) =>
+      answerFlight +
+      (turnsOver ? flipTime + flipStagger : Duration.zero) +
+      matchedHold;
 
   /// Observe's earned arrow.
   void tapArrow() {
@@ -482,6 +611,10 @@ class GroveGameState extends ChangeNotifier {
     _disposed = true;
     ++_token;
     _timer?.cancel();
+    _sceneTimer?.cancel();
+    for (final t in _emergeTimers) {
+      t?.cancel();
+    }
     _audio.stop();
     _release();
     super.dispose();
