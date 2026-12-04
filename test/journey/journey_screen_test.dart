@@ -1,3 +1,5 @@
+import 'package:ear_trainer/games/high_low/screens/high_low_screen.dart';
+import 'package:ear_trainer/games/loud_quiet/screens/loud_quiet_screen.dart';
 import 'package:ear_trainer/app/config.dart';
 import 'package:ear_trainer/app/rail_shell.dart';
 import 'package:ear_trainer/app/state/profile_state.dart';
@@ -106,6 +108,41 @@ void main() {
     await run(tester, const Duration(milliseconds: 500));
     expect(rail(tester).selected, RailDestination.crafts);
     expect(RailDestination.values.where(square), [RailDestination.crafts]);
+  });
+
+  testWidgets('the iris (card 218): entering a stone shuts it on the stone, '
+      'the game is set up behind it, then it opens; the X goes back out '
+      'through it, and it is under a second each way', (tester) async {
+    await mount(tester);
+    expect(find.byKey(const ValueKey('iris')), findsNothing);
+    final stone = tester.getCenter(find.byKey(const ValueKey('stone-0')));
+    await tester.tap(find.byKey(const ValueKey('stone-0')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byKey(const ValueKey('iris')), findsOneWidget);
+    expect(find.byType(HighLowScreen), findsNothing, reason: 'still closing');
+    expect(find.byType(LoudQuietScreen), findsNothing);
+    await tester.pump(const Duration(milliseconds: 200));
+    // Shut: the next scene is mounted behind it.
+    expect(
+      find.byType(HighLowScreen).evaluate().length +
+          find.byType(LoudQuietScreen).evaluate().length,
+      1,
+    );
+    expect(stone.dx, greaterThan(0));
+    await run(tester, const Duration(milliseconds: 500));
+    expect(find.byKey(const ValueKey('iris')), findsNothing, reason: 'open');
+
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byKey(const ValueKey('iris')), findsOneWidget);
+    await run(tester, const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey('iris')), findsNothing);
+    expect(find.byType(HighLowScreen), findsNothing, reason: 'back on the map');
+    expect(find.byType(LoudQuietScreen), findsNothing);
+    expect(journey.current, 0, reason: 'the stone keeps its place');
+    await run(tester, const Duration(seconds: 3));
   });
 
   testWidgets('regular stone: waits for the tap, then the reward flies to '

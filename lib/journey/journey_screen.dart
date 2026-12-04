@@ -29,6 +29,7 @@ import 'journey_state.dart';
 import 'journey_travel.dart';
 import 'map_decoration.dart';
 import 'path_profile.dart';
+import '../ui/components/iris_wipe.dart';
 
 /// Every beat's timing, in one place so Cooper's pacing notes are one-line
 /// changes. ROUGH: first guesses, to be judged on a device.
@@ -151,6 +152,12 @@ class _JourneyScreenState extends State<JourneyScreen> {
   /// A game is mounted in the layer — false for the dev shortcut, which
   /// celebrates without playing.
   bool _hasGame = false;
+
+  /// The iris (card 218) is shut, or shutting, on [_irisAt] (the screen's
+  /// centre when null). Entering a stone, changing game inside one and
+  /// leaving one with the X all pass through it.
+  bool _irisClosed = false;
+  Offset? _irisAt;
   bool _giftShown = false;
   bool _giftGlow = false;
 
@@ -311,7 +318,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
   // Playing a stone
   // ---------------------------------------------------------------------------
 
-  void _startStone() {
+  Future<void> _startStone() async {
     if (_beat != _Beat.none || _panning || _journey.chestPending) return;
     // A reward stone is never played, and everyone leaves it by
     // themselves ([_passRewardStone]); a tap there does nothing.
@@ -320,12 +327,42 @@ class _JourneyScreenState extends State<JourneyScreen> {
     _journey.meet(_part.gameId);
     setState(() {
       _arrowFrom = null;
+      _beat = _Beat.playing;
+    });
+    // Dive in: the iris shuts on the stone, the game is set up behind it.
+    await _closeIris(at: _stoneOnScreen(_journey.current));
+    if (!mounted) return;
+    setState(() {
       _gameVisible = true;
       _layerUp = true;
       _hasGame = true;
       _segment++;
-      _beat = _Beat.playing;
     });
+    await _openIris();
+  }
+
+  /// The current stone's centre on screen, for the iris to shut on and open
+  /// from.
+  Offset _stoneOnScreen(int stone) {
+    final c = _geometry().stoneCentre(stone);
+    return c - Offset(_scroll.hasClients ? _scroll.offset : 0, 0);
+  }
+
+  Future<void> _closeIris({Offset? at}) async {
+    setState(() {
+      _irisAt = at;
+      _irisClosed = true;
+    });
+    await _wait(IrisWipe.closeTime);
+  }
+
+  Future<void> _openIris({Offset? at}) async {
+    if (!mounted) return;
+    setState(() {
+      _irisAt = at;
+      _irisClosed = false;
+    });
+    await _wait(IrisWipe.openTime);
   }
 
   /// On the reward stone: a beat to land, then the pin, Piper and Clef
@@ -358,12 +395,19 @@ class _JourneyScreenState extends State<JourneyScreen> {
     );
   }
 
-  /// The X: back to the map, the stone keeps its place.
-  void _leaveStone() => setState(() {
-    _beat = _Beat.none;
-    _layerUp = false;
-    _hasGame = false;
-  });
+  /// The X: back to the map, the stone keeps its place. The iris shuts on
+  /// the game and opens on the stone the child left.
+  Future<void> _leaveStone() async {
+    if (_irisClosed) return;
+    await _closeIris();
+    if (!mounted) return;
+    setState(() {
+      _beat = _Beat.none;
+      _layerUp = false;
+      _hasGame = false;
+    });
+    await _openIris(at: _stoneOnScreen(_journey.current));
+  }
 
   Future<void> _onPartFinished(SetReport report) async {
     _reports.add(report);
@@ -372,9 +416,14 @@ class _JourneyScreenState extends State<JourneyScreen> {
     _journey.finishPart(played: report.completed);
     final plan = _journey.planFor(_agency);
     if (_journey.partsDone < plan.length) {
+      // The iris shuts on this game and opens on the next (card 218).
       await _wait(JourneyTiming.betweenGames);
+      if (!mounted) return;
+      await _closeIris();
+      if (!mounted) return;
       _journey.meet(_part.gameId);
-      if (mounted) setState(() => _segment++);
+      setState(() => _segment++);
+      await _openIris();
       return;
     }
     // The stone before a chest: its claim is saved NOW, so leaving at any
@@ -780,6 +829,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
                 child: _buildStoneLayer(g),
               ),
             ),
+          IrisWipe(closed: _irisClosed, centre: _irisAt),
           if (_ownRail != null)
             ListenableBuilder(
               listenable: _ownRail!,
@@ -1134,7 +1184,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
                     // The bar counts the stone, not this game's share.
                     progress: _stoneProgress,
                     onFinished: _onPartFinished,
-                    onLeave: _leaveStone,
+                    onLeave: () => unawaited(_leaveStone()),
                   ),
                 ),
               ),
