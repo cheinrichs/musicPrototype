@@ -236,6 +236,28 @@ void main() {
     game.dispose();
   });
 
+  testWidgets('a grove tap hears THAT grove alone again, and only once the '
+      'pair has played (Cooper, 2026-12-04)', (tester) async {
+    final audio = _FakeGrove();
+    final game = _game(audio)..startGame();
+    await tester.pump();
+    game.replaySide(1);
+    expect(game.playingSide, 0, reason: 'mid-pair: the tap is ignored');
+    await tester.pump(_comparison);
+    expect(audio.played, hasLength(2));
+    final b = audio.played[1];
+    game.replaySide(1);
+    await tester.pump();
+    expect(game.playingSide, 1);
+    expect(game.status, GameStatus.playing);
+    await tester.pump(_len + const Duration(milliseconds: 20));
+    expect(audio.played, hasLength(3));
+    expect(identical(audio.played.last, b), isTrue);
+    expect(game.playingSide, isNull);
+    expect(game.status, GameStatus.awaitingInput);
+    game.dispose();
+  });
+
   test('SILENT MEANS SILENT: no Grove code can reach a voice line, a nudge '
       'or any speech (Cooper, 2026-11-29)', () {
     final banned = RegExp(

@@ -8,11 +8,37 @@ import '../theme/theme.dart';
 /// everywhere. Deliberately understated: this is a listening game for young
 /// children, so the motion must read as a light echo of the sound, not
 /// compete with it for attention.
+///
+/// [glyphShare] and [glow] let a screen whose notes must carry more — the
+/// Grove's, where the notes are the only sign of which grove is singing
+/// (Cooper, 2026-12-04: "bigger and brighter") — turn them up without
+/// changing them anywhere else.
 class DriftingNotes extends StatelessWidget {
   final double size;
   final bool active;
 
-  const DriftingNotes({super.key, required this.size, required this.active});
+  /// A note's height, as a share of [size].
+  final double glyphShare;
+
+  /// A vivid, glowing note, instead of the plain gold one.
+  final bool glow;
+
+  const DriftingNotes({
+    super.key,
+    required this.size,
+    required this.active,
+    this.glyphShare = 0.2,
+    this.glow = false,
+  });
+
+  /// The lit note: a vivid gold, a white glow round it, and a faint warm
+  /// rim so it still reads against the Grove's pale birches and sky.
+  static const glowColour = Color(0xFFFFC21F);
+  static const _halo = [
+    Shadow(color: Color(0x994A3524), blurRadius: 3),
+    Shadow(color: Color(0xE6FFFFFF), blurRadius: 10),
+    Shadow(color: Color(0xFFFFE27A), blurRadius: 20),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +76,11 @@ class DriftingNotes extends StatelessWidget {
       child:
           Text(
                 '♪',
-                style: TextStyle(fontSize: size * 0.2, color: AppColors.gold),
+                style: TextStyle(
+                  fontSize: size * glyphShare,
+                  color: glow ? glowColour : AppColors.gold,
+                  shadows: glow ? _halo : null,
+                ),
               )
               .animate(onPlay: (c) => c.repeat())
               .fadeIn(delay: delay, duration: const Duration(milliseconds: 250))

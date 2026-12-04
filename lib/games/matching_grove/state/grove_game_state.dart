@@ -295,7 +295,7 @@ class GroveGameState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Tapping a character, or a grove, hears both melodies again.
+  /// Tapping a character hears both melodies again (a grove: [replaySide]).
   void replay() {
     if (_resolved ||
         _burstStump != null ||
@@ -307,6 +307,35 @@ class GroveGameState extends ChangeNotifier {
     _replays++;
     _audio.stop();
     unawaited(_playComparison(++_token));
+  }
+
+  /// A tap on grove [side] (0 left, 1 right): that grove's melody alone,
+  /// again. Only once both have played: until then the pair is still
+  /// arriving, and a tap would cut it short.
+  void replaySide(int side) {
+    if (!_heardBoth ||
+        _resolved ||
+        _burstStump != null ||
+        _status == GameStatus.notStarted ||
+        _status == GameStatus.completed) {
+      return;
+    }
+    final melody = side == 0 ? _a : _b;
+    if (melody == null) return;
+    _replays++;
+    _audio.stop();
+    unawaited(_playOne(++_token, side, melody));
+  }
+
+  Future<void> _playOne(int token, int side, GroveMelody melody) async {
+    _status = GameStatus.playing;
+    _playingSide = side;
+    notifyListeners();
+    await _audio.play(melody);
+    if (token != _token) return;
+    _playingSide = null;
+    _status = GameStatus.awaitingInput;
+    notifyListeners();
   }
 
   /// Explore's answer: the bubble over [stump]'s pair. A pop on a sleeping

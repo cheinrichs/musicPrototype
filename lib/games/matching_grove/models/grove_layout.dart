@@ -210,5 +210,19 @@ class GroveLayout {
     ];
   }
 
-  double get noteSize => screen.height * 0.22;
+  /// 0.28 (was 0.22), with notes 0.3 of it (were 0.2): about twice the
+  /// glyph, for Cooper's "bigger and brighter" (2026-12-04).
+  double get noteSize => screen.height * 0.28;
+  static const double noteGlyphShare = 0.3;
+
+  /// Grove [side]'s tappable area (0 left, 1 right): the outer third,
+  /// from under the top bar down to the ground line. Taps here hear that
+  /// grove's melody again. Everything a child answers with (stumps, cards,
+  /// bubbles) and the characters sit above it and take their own taps.
+  Rect groveRect(int side) {
+    final top = insets.top + SceneLayout.topBarClearance;
+    final width = screen.width * 0.32;
+    final left = side == 0 ? 0.0 : screen.width - width;
+    return Rect.fromLTWH(left, top, width, stumpTopY - top);
+  }
 }

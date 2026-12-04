@@ -82,6 +82,23 @@ void main() {
     }
   }
 
+  for (final stage in AgencyStage.values) {
+    testWidgets('${stage.name}: a tap high in either grove plays that grove '
+        'again', (tester) async {
+      await mount(tester, stage);
+      await playThrough(tester);
+      final layout = GroveLayout(const Size(667, 375));
+      for (final side in [0, 1]) {
+        final r = layout.groveRect(side);
+        await tester.tapAt(Offset(r.center.dx, r.top + 24));
+        await tester.pump();
+        expect(game.playingSide, side);
+        await playThrough(tester);
+      }
+      await finish(tester);
+    });
+  }
+
   testWidgets('Explore: a tap on a sleeping bubble does nothing; awake, the '
       'right pop answers', (tester) async {
     await mount(tester, AgencyStage.explore);

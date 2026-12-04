@@ -108,6 +108,17 @@ class _GroveScreenState extends State<GroveScreen> {
             'assets/images/grove/grove_foreground_trunks.png',
             fit: BoxFit.cover,
           ),
+          // Tap a grove: hear its melody again. Under the scene, so the
+          // stumps, cards and characters keep their own taps.
+          for (final side in [0, 1])
+            Positioned.fromRect(
+              rect: layout.groveRect(side),
+              child: GestureDetector(
+                key: ValueKey('grove-tap-$side'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _game.replaySide(side),
+              ),
+            ),
           _buildScene(layout),
         ],
       ),
@@ -138,7 +149,12 @@ class _GroveScreenState extends State<GroveScreen> {
             key: ValueKey('grove-notes-$side-$i'),
             left: spot.dx - size / 2,
             top: spot.dy - size * 0.3,
-            child: DriftingNotes(size: size, active: _game.playingSide == side),
+            child: DriftingNotes(
+              size: size,
+              active: _game.playingSide == side,
+              glyphShare: GroveLayout.noteGlyphShare,
+              glow: true,
+            ),
           ),
     ];
   }
