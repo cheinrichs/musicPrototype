@@ -3,7 +3,7 @@
 /// tier is PER GAME).
 ///
 /// - High vs Low: [ConceptTier] T1–T8, level 0–7.
-/// - Loud or Quiet: its [DynamicLadder] steps, level 0–5.
+/// - Loud or Quiet: its [DynamicLadder] steps, level 0–9.
 ///
 /// A child's levels live on their profile (`Profile.levels`); a game they
 /// have not been moved in is level 0. Nothing is inferred from history:
@@ -26,9 +26,9 @@ abstract final class GameLevels {
   /// is this one number once that layout lands.
   static int ceilingOf(String gameId) => switch (gameId) {
     highLow => 3,
-    // ⚠️ T6, though the ladder has T7–T8 (6 dB, 2026-12-02): those play on
-    // the dev gate only until Cooper judges them on a device. Then 7.
-    loudQuiet => 5,
+    // T10, the whole ladder: Cooper heard 6 and 4 dB in a noisy room
+    // (2026-12-04) and opened the harder tiers to the children.
+    loudQuiet => 9,
     _ => 0,
   };
 
@@ -41,7 +41,7 @@ abstract final class GameLevels {
     final ceiling = ceilingOf(gameId);
     final reachable = switch (gameId) {
       highLow => ConceptTier.highestReachableAt(agency).index,
-      loudQuiet => DynamicLadder.standard.clampedTo(ceiling, agency),
+      loudQuiet => DynamicLadder.standard.highestContiguousAt(agency),
       _ => 0,
     };
     return reachable < ceiling ? reachable : ceiling;

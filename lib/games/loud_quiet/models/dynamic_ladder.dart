@@ -198,8 +198,9 @@ class DynamicLadder {
   /// The most the quiet sound may be lifted.
   static const double maxLiftDb = 6;
 
-  /// The narrowest a gap may be tuned to.
-  static const double minGapDb = 1;
+  /// The narrowest a gap may be tuned to: 4 dB. Cooper cannot hear 3 dB
+  /// (2026-12-04), so a finer gap is beyond every child too.
+  static const double minGapDb = 4;
 
   /// The widest a gap's FIGURE may be set to. A figure wider than the span
   /// holds is compressed when played (see [playedGapDbAt]) and says so.
@@ -222,10 +223,13 @@ class DynamicLadder {
       DynamicDistance('moderate', 'Moderate', 12),
       DynamicDistance('subtle', 'Subtle', 8),
       // 2026-12-02: Delaney finds T6 (8 dB) easy. 6 dB is the next rung down
-      // and the last Cooper could hear at all (13 Nov: 6 "very tricky", 4
+      // and the last Cooper could hear on 13 Nov (6 "very tricky", 4
       // "indistinguishable"). ⚠️ For his ear on a device in a noisy room;
-      // children are capped at T6 (`GameLevels.ceilingOf`) until he says.
+      // 2026-12-04: he heard it in a noisy room; children reach it now.
       DynamicDistance('fine', 'Fine', 6),
+      // 2026-12-04, Cooper in a noisy room: he hears 6 dB AND 4 dB, and
+      // cannot hear 3. So 4 is the hardest rung, and no tier goes finer.
+      DynamicDistance('finest', 'Finest', 4),
     ],
     steps: [
       DynamicStep('extreme', 2), // T1
@@ -236,6 +240,8 @@ class DynamicLadder {
       DynamicStep('subtle', 3), // T6
       DynamicStep('fine', 2), // T7 — the finer gap arrives with two
       DynamicStep('fine', 3), // T8 — then the third, at that gap
+      DynamicStep('finest', 2), // T9 — 4 dB, Cooper's limit, with two
+      DynamicStep('finest', 3), // T10 — then the third
     ],
   );
 
@@ -379,6 +385,19 @@ class DynamicLadder {
 
   bool isReachableAt(int index, AgencyStage stage) =>
       stage.index >= minAgencyAt(index).index;
+
+  /// The last step [stage] reaches WITHOUT A GAP from T1: where promotion
+  /// must stop. Not [clampedTo] of the top: since T9 (2026-12-04) the ladder
+  /// has two-instrument steps above three-instrument ones, and a child
+  /// promoted into a step their agency cannot play would replay a lower one
+  /// with no round ever counting at the new level.
+  int highestContiguousAt(AgencyStage stage) {
+    var i = 0;
+    while (i + 1 < length && isReachableAt(i + 1, stage)) {
+      i++;
+    }
+    return i;
+  }
 
   /// [index], brought down to the highest step [stage] can reach.
   int clampedTo(int index, AgencyStage stage) {

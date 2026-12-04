@@ -143,7 +143,7 @@ void main() {
     final replaced = parseCsvTable(
       csv,
     ).where((r) => builtGames.any((g) => g.name == r['Skill'])).length;
-    // High vs Low's eight tiers and Loud or Quiet's eight.
-    expect(rows.length, sheetRows - replaced + 8 + 8);
+    // High vs Low's eight tiers and Loud or Quiet's ten.
+    expect(rows.length, sheetRows - replaced + 8 + 10);
   });
 }

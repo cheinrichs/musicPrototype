@@ -58,7 +58,9 @@ class DevSetupOverlay extends StatelessWidget {
       child: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
+            // Wider for Loud or Quiet, whose ten steps (2026-12-04) share a
+            // row with the round count; still inside an SE's 667 pt.
+            constraints: BoxConstraints(maxWidth: loudQuiet ? 640 : 520),
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.md),
               child: Column(
@@ -128,9 +130,8 @@ class DevSetupOverlay extends StatelessWidget {
                                     .isReachableAt(i, devSettings.agencyStage),
                                 selected: devSettings.loudQuietStep,
                                 onSelected: devSettings.setLoudQuietStep,
-                                // Narrow and dense, so eight one-digit
-                                // steps (T7–T8 since 2026-12-02) keep to one
-                                // line on an SE.
+                                // Narrow and dense, so all ten steps keep
+                                // to one line on an SE.
                                 titleWidth: 40,
                                 dense: true,
                               )
@@ -568,7 +569,9 @@ class _SettingRow<T> extends StatelessWidget {
         const SizedBox(width: AppSpacing.xs),
         Expanded(
           child: Wrap(
-            spacing: AppSpacing.xs,
+            // Tighter when dense: Loud or Quiet's ten steps (T9–T10 since
+            // 2026-12-04) keep to one line on an SE.
+            spacing: dense ? 2 : AppSpacing.xs,
             runSpacing: AppSpacing.xs,
             children: [
               for (final value in values)
