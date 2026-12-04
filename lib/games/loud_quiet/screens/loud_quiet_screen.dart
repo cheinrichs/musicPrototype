@@ -208,6 +208,7 @@ class _LoudQuietScreenState extends State<LoudQuietScreen> {
       insets: insets,
       // Two or three instruments, fixed for the set (card 220).
       instrumentCount: _game.ladder.instrumentCountAt(_game.playedStep),
+      askerOnly: _game.agencyStage != AgencyStage.observe,
     );
 
     return Stack(
@@ -585,6 +586,7 @@ class _LoudQuietScreenState extends State<LoudQuietScreen> {
           insets: layout.insets,
           piperHeight: layout.piperHeight,
           piperLeftInset: layout.piperLeftInset,
+          sceneLift: layout.sceneLift,
         );
 
   Widget _buildPiper(LoudQuietLayout layout) {

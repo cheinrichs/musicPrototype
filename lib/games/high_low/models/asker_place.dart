@@ -36,11 +36,12 @@ class AskerPlace {
     required EdgeInsets insets,
     required double piperHeight,
     required double piperLeftInset,
+    double sceneLift = 0,
   }) {
     final piperFrame = _frameWidth(CharacterArt.piper, piperHeight);
     final piperWidest = widestPose(CharacterArt.piper, piperHeight);
     final centreX = piperLeftInset + piperFrame / 2;
-    final feetY = screen.height * (1 - clefLift);
+    final feetY = screen.height * (1 - clefLift) - sceneLift;
     const grown = 1 + SceneLayout.maxCharacterGrowth;
     final room = feetY - insets.top - SceneLayout.topBarClearance;
     final height =

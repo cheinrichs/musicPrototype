@@ -1274,8 +1274,14 @@ class _JourneyScreenState extends State<JourneyScreen> {
   ({double left, double bottom, double height, double right}) _piperSpot(
     JourneyMapGeometry g,
   ) {
+    // Where the game had her: higher and bigger at Explore and Decide.
+    final askerOnly = _agency != AgencyStage.observe;
     if (_lastGame == 'loud_quiet') {
-      final l = LoudQuietLayout(g.size, insets: g.padding);
+      final l = LoudQuietLayout(
+        g.size,
+        insets: g.padding,
+        askerOnly: askerOnly,
+      );
       final w =
           CharacterArt.piper.frameSize.width *
           l.piperHeight /
@@ -1287,7 +1293,12 @@ class _JourneyScreenState extends State<JourneyScreen> {
         right: l.piperLeftInset + w,
       );
     }
-    final l = SceneLayout(g.size, insets: g.padding, noteCount: 2);
+    final l = SceneLayout(
+      g.size,
+      insets: g.padding,
+      noteCount: 2,
+      askerOnly: askerOnly,
+    );
     return (
       left: l.piperLeftInset,
       bottom: g.size.height - l.piperFeetY,

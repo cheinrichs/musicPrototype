@@ -651,6 +651,7 @@ class _HighLowScreenState extends State<HighLowScreen> {
       size,
       insets: MediaQuery.paddingOf(context),
       noteCount: _gameState.noteCount,
+      askerOnly: _gameState.agencyStage != AgencyStage.observe,
     );
     final groundY = layout.groundY;
     final charSize = layout.instrumentSize;
@@ -1055,6 +1056,7 @@ class _HighLowScreenState extends State<HighLowScreen> {
           insets: layout.insets,
           piperHeight: layout.piperHeight,
           piperLeftInset: layout.piperLeftInset,
+          sceneLift: layout.sceneLift,
         );
 
   /// Clef. At Observe, big on the ground below the tree's bottom platform;

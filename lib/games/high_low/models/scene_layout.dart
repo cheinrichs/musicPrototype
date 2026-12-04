@@ -94,13 +94,33 @@ class SceneLayout {
   /// so its instruments may start at the edge instead of beside her.
   final bool withPiper;
 
+  /// Explore and Decide, where only the asking character is on screen (card
+  /// 222). The top row holds less than it did (the round dots moved to the
+  /// bottom), so there the whole scene sits higher — Piper, the stumps and
+  /// the instruments, [askerSceneLift] of the height — and Piper is
+  /// [askerPiperGrowth] bigger (Cooper on device, 2026-12-04).
+  final bool askerOnly;
+
+  static const double askerSceneLift = 0.08;
+  static const double askerPiperGrowth = 1.25;
+
   const SceneLayout(
     this.screen, {
     this.insets = EdgeInsets.zero,
     required this.noteCount,
     this.instrumentFraction = 0.38,
     this.withPiper = true,
+    this.askerOnly = false,
   }) : assert(noteCount == 2 || noteCount == 3);
+
+  /// How far up the whole scene sits, in logical pixels.
+  double get sceneLift => askerOnly ? screen.height * askerSceneLift : 0;
+
+  /// The tallest Piper can be with her feet [sceneLift] up and her head
+  /// clear of the top row, at the peak of her pulse.
+  double get _piperTopCap =>
+      (screen.height - sceneLift - insets.top - topBarClearance) /
+      (1 + maxCharacterGrowth);
 
   /// The smallest box a small child's finger can be expected to hit reliably,
   /// in logical pixels. The smallest instrument (the bells, drawn at half
@@ -314,7 +334,14 @@ class SceneLayout {
         _margin -
         _gap -
         neededForInstruments;
-    return math.min(screen.height * ideal, room / widestPerHeight);
+    final base = math.min(screen.height * ideal, room / widestPerHeight);
+    if (!askerOnly) return base;
+    // Bigger, but never past the touch-target floor's room or the top row.
+    return [
+      base * askerPiperGrowth,
+      room / widestPerHeight,
+      _piperTopCap,
+    ].reduce(math.min);
   }
 
   /// The smallest any instrument is drawn, as a fraction of the instrument
@@ -326,7 +353,7 @@ class SceneLayout {
   /// Where Piper's feet sit: past the bottom of the screen by a sliver of her
   /// own height, so her ankles at most are cropped (Cooper: "we should only
   /// cut off her feet at most").
-  double get piperFeetY => screen.height + piperHeight * 0.05;
+  double get piperFeetY => screen.height + piperHeight * 0.05 - sceneLift;
 
   /// Piper's `Positioned.left`: her WIDEST pose touches the true screen
   /// edge (Cooper, on device, 2026-11-21: "Piper could be moved farther to
@@ -444,7 +471,7 @@ class SceneLayout {
   /// The earlier attempt to raise them was reverted because the old tree's
   /// bottom platform could not move; this tree's base is where the stumps now
   /// stand.
-  double get groundY => screen.height * 0.225;
+  double get groundY => screen.height * 0.225 + sceneLift;
 
   /// The space the instruments have: from just right of Piper to just left
   /// of whichever comes first — Clef, who sits on the branch above them, or

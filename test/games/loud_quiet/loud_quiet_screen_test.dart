@@ -506,7 +506,7 @@ void main() {
     }) async {
       await mount(tester, stage: AgencyStage.decide);
       final target = game.currentRound!.targetSide;
-      final layout = LoudQuietLayout(const Size(667, 375));
+      final layout = LoudQuietLayout(const Size(667, 375), askerOnly: true);
       final slot = layout.slotRect(layout.slotPlatformFor(loud: game.asksLoud));
       final box = tester.getRect(find.byKey(ValueKey('lq-instrument-$target')));
       final radius = DropSnap.radiusFor(box.width);

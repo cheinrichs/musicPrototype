@@ -169,11 +169,27 @@ class LoudQuietLayout {
   /// three keep the touch floor — it can come out smaller on a narrow phone.
   final int instrumentCount;
 
+  /// Explore and Decide, where only the asking character is on screen:
+  /// the scene sits higher and Piper is bigger, as on High vs Low (see
+  /// [SceneLayout.askerOnly]).
+  final bool askerOnly;
+
   const LoudQuietLayout(
     this.screen, {
     this.insets = EdgeInsets.zero,
     this.instrumentCount = 2,
+    this.askerOnly = false,
   });
+
+  /// How far up the whole scene sits, in logical pixels.
+  double get sceneLift =>
+      askerOnly ? screen.height * SceneLayout.askerSceneLift : 0;
+
+  /// Piper's height the dial makes room for: bigger in the one-asker scene.
+  double get _piperBudget =>
+      screen.height *
+      piperShare *
+      (askerOnly ? SceneLayout.askerPiperGrowth : 1);
 
   /// The smallest box a small child's finger can be expected to hit, as on
   /// High vs Low: the smallest instrument (bells, at half size) never falls
@@ -226,7 +242,7 @@ class LoudQuietLayout {
 
   // ---- the dial ----
 
-  double get dialHeight => _dialHeightFor(screen.height * piperShare);
+  double get dialHeight => _dialHeightFor(_piperBudget);
 
   /// The tallest dial, up to 92% of the height, that leaves room for two
   /// instruments at the floor beside a Piper of [piperHeight].
@@ -322,13 +338,23 @@ class LoudQuietLayout {
         _gap -
         _needForInstruments;
     final widestPerHeight = _widestPose(CharacterArt.piper, 1);
-    return math.max(
+    final base = math.max(
       screen.height * piperShare,
       math.min(screen.height * 0.75, room / widestPerHeight),
     );
+    if (!askerOnly) return base;
+    // Bigger, up to what the room beside the dial and the top row allow.
+    final topCap =
+        (screen.height - sceneLift - insets.top - SceneLayout.topBarClearance) /
+        (1 + SceneLayout.maxCharacterGrowth);
+    return [
+      base * SceneLayout.askerPiperGrowth,
+      math.max(_piperBudget, room / widestPerHeight),
+      topCap,
+    ].reduce(math.min);
   }
 
-  double get piperFeetY => screen.height + piperHeight * 0.05;
+  double get piperFeetY => screen.height + piperHeight * 0.05 - sceneLift;
 
   /// Her widest pose touches the true screen edge, NOT inset by the safe
   /// area: a decorative character may bleed to the edge, interactive chrome
@@ -402,7 +428,7 @@ class LoudQuietLayout {
 
   /// Distance from the bottom of the screen up to every stump's surface: the
   /// same ground line as High vs Low.
-  double get groundY => screen.height * 0.225;
+  double get groundY => screen.height * 0.225 + sceneLift;
 
   double _bandLeftFor(double piperHeight) =>
       insets.left +
