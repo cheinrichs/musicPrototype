@@ -368,7 +368,8 @@ class _JourneyScreenState extends State<JourneyScreen> {
   Future<void> _onPartFinished(SetReport report) async {
     _reports.add(report);
     _lastGame = report.gameType;
-    _journey.finishPart();
+    // A skip ends a part early; its unplayed rounds go to the back.
+    _journey.finishPart(played: report.completed);
     final plan = _journey.planFor(_agency);
     if (_journey.partsDone < plan.length) {
       await _wait(JourneyTiming.betweenGames);

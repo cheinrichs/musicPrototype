@@ -256,7 +256,22 @@ class JourneyState extends ChangeNotifier {
   /// How many of the current stone's parts are finished.
   int get partsDone => _p.partsDone;
 
-  void finishPart() {
+  /// The current part is over. [played] is how many of its rounds the
+  /// child actually played; fewer than the part's rounds means the adult
+  /// skipped it (card 224), and the unplayed rounds go to the BACK of the
+  /// stone as a new part of the same game. The stone's round total never
+  /// changes, so it still ends after that many rounds played — a skip costs
+  /// content, never progress, and no skip reaches the chest.
+  void finishPart({int? played}) {
+    final plan = _p.plan;
+    if (plan != null && played != null && _p.partsDone < plan.length) {
+      final part = plan[_p.partsDone];
+      final unplayed = part.rounds - played.clamp(0, part.rounds);
+      if (unplayed > 0) {
+        plan[_p.partsDone] = StonePart(part.gameId, part.rounds - unplayed);
+        plan.add(StonePart(part.gameId, unplayed));
+      }
+    }
     _p.partsDone++;
     notifyListeners();
   }

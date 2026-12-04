@@ -945,12 +945,23 @@ class LoudQuietGameState extends ChangeNotifier {
   }
 
   /// The adult's Skip: logged as a skip, never scored (card 173's rule).
-  void escape() {
+  ///
+  /// [endSet]: inside a stone a skip ends this game's share at once (card
+  /// 224) — the stone moves to its next game and sends this one's unplayed
+  /// rounds to the back. No reward sound: nothing was finished.
+  void escape({bool endSet = false}) {
     if (_status == GameStatus.completed) return;
     _audio.stopCurrentNote();
     _audio.stopCurrentClip();
     if (!_roundRecorded) _record(skipped: true);
-    _advance();
+    if (endSet) {
+      ++_token;
+      _cancelTimers();
+      _status = GameStatus.completed;
+      notifyListeners();
+    } else {
+      _advance();
+    }
   }
 
   /// The child left the set with the close (Trello card 196): its own

@@ -1497,7 +1497,11 @@ class HighLowGameState extends ChangeNotifier {
   /// can't or won't reach whatever the stage actually asks for, which is
   /// exactly what lets the child's own control ([tapArrow]) stay
   /// strictly earned. This is the control the header's Skip pill calls.
-  void escape() {
+  ///
+  /// [endSet]: inside a stone a skip ends this game's share at once (card
+  /// 224) — the stone moves to its next game and sends this one's unplayed
+  /// rounds to the back. No reward sound: nothing was finished.
+  void escape({bool endSet = false}) {
     if (_status == GameStatus.completed) return;
     _audio.stopCurrentNote();
     _audio.stopCurrentClip();
@@ -1511,7 +1515,11 @@ class HighLowGameState extends ChangeNotifier {
     // decided 2026-10-12). Not if this round was already recorded (a skip
     // during a correct drop's celebration), or it would be logged twice.
     if (!_roundRecorded) _recordRoundResult(skipped: true);
-    _advanceOrComplete();
+    if (endSet) {
+      _completeGame(quietly: true);
+    } else {
+      _advanceOrComplete();
+    }
   }
 
   /// The child's earned arrow (Trello card xpAkja5b) — Observe only,
@@ -1622,7 +1630,7 @@ class HighLowGameState extends ChangeNotifier {
     }
   }
 
-  void _completeGame() {
+  void _completeGame({bool quietly = false}) {
     _roundToken++;
     _cancelPendingTimer();
     _cancelNudgeTimer();
@@ -1630,7 +1638,7 @@ class HighLowGameState extends ChangeNotifier {
     _cancelTapRingTimer();
     _cancelObserveFlightTimer();
     _status = GameStatus.completed;
-    _audio.playSfx(SfxType.reward);
+    if (!quietly) _audio.playSfx(SfxType.reward);
     notifyListeners();
   }
 

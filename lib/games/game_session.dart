@@ -66,11 +66,18 @@ class ProgressSource {
 
   /// The round dots (card 223): how many are filled, of how many — the
   /// game's own set, or the whole stone when it is one part of one.
-  (int, int) dots({required int roundsDone, required int rounds}) {
+  ///
+  /// In a stone a [skipped] round fills no dot (card 224): filled = played.
+  /// The game's own set still steps on a skip — its set is a fixed length.
+  (int, int) dots({
+    required int roundsDone,
+    required int rounds,
+    int skipped = 0,
+  }) {
     final done = roundsDone.clamp(0, rounds);
     final t = total;
     if (t == null) return (done, rounds);
-    return ((doneBefore + done).clamp(0, t), t);
+    return ((doneBefore + done - skipped).clamp(0, t), t);
   }
 
   @override

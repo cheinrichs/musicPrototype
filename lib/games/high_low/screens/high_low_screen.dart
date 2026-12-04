@@ -230,11 +230,12 @@ class _HighLowScreenState extends State<HighLowScreen> {
   (int, int) get _dots {
     final g = _gameState;
     final done = g.status == GameStatus.completed
-        ? g.totalPrompts
+        ? g.instrumentation.length
         : g.currentPromptIndex;
     return (widget.entry?.progress ?? const ProgressSource.ownSet()).dots(
       roundsDone: done,
       rounds: g.totalPrompts,
+      skipped: g.instrumentation.where((r) => r.skipped).length,
     );
   }
 
@@ -433,7 +434,8 @@ class _HighLowScreenState extends State<HighLowScreen> {
               captionText: _gameState.captionText,
               guidanceText: _gameState.secondaryCaptionText,
               skipEnabled: _gameState.status != GameStatus.completed,
-              onSkip: _gameState.escape,
+              onSkip: () =>
+                  _gameState.escape(endSet: widget.entry?.hosted ?? false),
             ),
             // The middle holds only the caption and Listen Again (both in the
             // header); the scene is the background.

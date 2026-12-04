@@ -177,11 +177,12 @@ class _LoudQuietScreenState extends State<LoudQuietScreen> {
   (int, int) get _dots {
     final g = _game;
     final done = g.status == GameStatus.completed
-        ? g.totalPrompts
+        ? g.records.length
         : g.currentPromptIndex;
     return (widget.entry?.progress ?? const ProgressSource.ownSet()).dots(
       roundsDone: done,
       rounds: g.totalPrompts,
+      skipped: g.records.where((r) => r.skipped).length,
     );
   }
 
@@ -235,7 +236,7 @@ class _LoudQuietScreenState extends State<LoudQuietScreen> {
             captionText: _game.captionText,
             guidanceText: _game.guidanceText,
             skipEnabled: _game.status != GameStatus.completed,
-            onSkip: _game.escape,
+            onSkip: () => _game.escape(endSet: widget.entry?.hosted ?? false),
           ),
           body: const SizedBox.shrink(),
           scrollableBody: false,

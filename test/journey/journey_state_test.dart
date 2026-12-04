@@ -185,6 +185,48 @@ void main() {
       expect(j.completedAt, [when]);
     });
 
+    test('a skip fills no dot: the skipped game\'s unplayed rounds go to '
+        'the back of the stone, so it still ends after its full count of '
+        'rounds PLAYED (card 224)', () async {
+      SharedPreferences.setMockInitialValues({});
+      final j = JourneyState();
+      final plan = j.planFor(AgencyStage.decide);
+      final total = plan.fold(0, (n, p) => n + p.rounds);
+      expect(total, 5);
+      final first = plan.first;
+      expect(first.rounds, 2);
+      // The adult skipped the first round of the first game.
+      j.finishPart(played: 0);
+      final after = j.planFor(AgencyStage.decide);
+      expect(after.first.rounds, 0, reason: 'nothing of it was played');
+      expect(after.last.gameId, first.gameId, reason: 'to the back');
+      expect(after.last.rounds, 2);
+      expect(after.fold(0, (n, p) => n + p.rounds), total);
+      expect(j.partsDone, 1);
+
+      // Played one, skipped the second: one round to the back.
+      j.finishPart(played: 1);
+      final again = j.planFor(AgencyStage.decide);
+      expect(again[1].rounds, 1);
+      expect(again.last.rounds, 1);
+      expect(again.last.gameId, plan[1].gameId);
+      expect(again.fold(0, (n, p) => n + p.rounds), total);
+
+      // Saved: leaving the stone and coming back keeps the new order.
+      await j.saved;
+      final k = JourneyState();
+      await k.load();
+      expect(k.planFor(AgencyStage.decide).toString(), again.toString());
+      expect(k.partsDone, 2);
+    });
+
+    test('a part played in full changes nothing in the plan', () {
+      final j = JourneyState();
+      final plan = j.planFor(AgencyStage.explore).toString();
+      j.finishPart(played: 2);
+      expect(j.planFor(AgencyStage.explore).toString(), plan);
+    });
+
     test('each profile has its own journey', () {
       final j = JourneyState()..useProfile('a');
       j.completeStone(j.rewardsForCurrent());

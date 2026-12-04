@@ -48,6 +48,19 @@ Future<void> _withContext(
 }
 
 void main() {
+  group('a skip fills no dot in a stone (card 224)', () {
+    test('in a stone, a skipped round stays hollow', () {
+      const stone = ProgressSource.stone(total: 5, doneBefore: 2);
+      expect(stone.dots(roundsDone: 1, rounds: 2, skipped: 1), (2, 5));
+      expect(stone.dots(roundsDone: 2, rounds: 2, skipped: 1), (3, 5));
+    });
+
+    test('a game\'s own set still steps on a skip — its length is fixed', () {
+      const own = ProgressSource.ownSet();
+      expect(own.dots(roundsDone: 1, rounds: 3, skipped: 1), (1, 3));
+    });
+  });
+
   group('the progress bar counts what it was entered with', () {
     test("own set: the game's own fill, untouched", () {
       const own = ProgressSource.ownSet();
@@ -441,6 +454,43 @@ void main() {
       expect(reports.single.rounds, hasLength(1));
       expect(reports.single.skipped, 1);
       expect(find.byType(MaterialApp), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('HOSTED, a skip in $id ends its share of the stone at once '
+        'and fills no dot — the stone sends the rest to the back (card 224)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(844, 390);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final reports = <SetReport>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: gameScreens[id]!(
+            GameEntry(
+              agency: AgencyStage.observe,
+              rounds: 2,
+              progress: const ProgressSource.stone(total: 5, doneBefore: 1),
+              onFinished: reports.add,
+            ),
+          ),
+        ),
+      );
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await tester.tap(find.byTooltip('Skip'));
+      await tester.pump();
+      final dots = tester.widget<RoundDots>(find.byType(RoundDots));
+      expect(dots.filled, 1, reason: 'the skipped round stays hollow');
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      expect(reports, hasLength(1), reason: 'one skip ends this game\'s share');
+      expect(reports.single.rounds, hasLength(1));
+      expect(reports.single.completed, 0);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 5));
     });
