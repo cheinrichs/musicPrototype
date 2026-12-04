@@ -109,6 +109,15 @@ abstract final class Art {
       row: 0,
     ),
 
+    // Piper's head and shoulders for the Game Library's title bar: a
+    // square of her current speaking frame (Cooper, 2026-12-04: the old
+    // Piper_1 drawing there was out of date).
+    'character.piper.head': const ArtRef(
+      'assets/images/characters/piper/piper_mouth_0.png',
+      image: Size(492, 927),
+      region: Rect.fromLTWH(90, 0, 360, 360),
+    ),
+
     // The Grove's universal card back (Cooper, 2026-12-04). His sheet
     // shows the design twice; the left one, by its measured box (alpha > 8).
     'card.back': const ArtRef(

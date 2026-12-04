@@ -57,10 +57,9 @@ class HomeScreen extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Image.asset(
-                    'assets/images/characters/Piper_1.png',
-                    width: 44,
-                    height: 44,
+              const SizedBox.square(
+                    dimension: 44,
+                    child: ArtImage('character.piper.head'),
                   )
                   .animate()
                   .fade(duration: AppAnimations.medium)
@@ -74,7 +73,7 @@ class HomeScreen extends StatelessWidget {
               Flexible(
                 child:
                     Text(
-                          'Ear Training Games',
+                          'Game Library',
                           style: AppTypography.heading2.copyWith(
                             color: AppColors.primary,
                           ),

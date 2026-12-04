@@ -590,47 +590,59 @@ class _GroveCard extends StatelessWidget {
     final sheet = cardSheets[instrument.name]!;
     final (l, t, w, h) = sheet.cards[variant];
     // Lit: a gold ring and glow round the card — the same on both cards of
-    // a pair, and the same for a matching pair as a different one.
-    return AnimatedContainer(
-      duration: AppAnimations.medium,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: glow
-            ? [
-                BoxShadow(
-                  color: AppColors.gold.withValues(alpha: 0.9),
-                  blurRadius: 22,
-                  spreadRadius: 5,
-                ),
-              ]
-            : const [],
-      ),
-      foregroundDecoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: glow ? AppColors.gold : const Color(0x00000000),
-          width: 4,
-        ),
-      ),
-      child: Center(
-        child: AspectRatio(
-          aspectRatio: w / h,
-          child: ImageRegion(
-            art: ArtRef(
-              sheet.asset,
-              image: Size(sheet.width.toDouble(), sheet.height.toDouble()),
-              region: Rect.fromLTWH(
-                l.toDouble(),
-                t.toDouble(),
-                w.toDouble(),
-                h.toDouble(),
+    // a pair, and the same for a matching pair as a different one. Drawn
+    // on the card's OWN box at its own corner (Cooper, 2026-12-04: the ring
+    // must follow the card's real outline), never the cell around it.
+    return Center(
+      child: AspectRatio(
+        aspectRatio: w / h,
+        child: LayoutBuilder(
+          builder: (context, c) {
+            final radius = BorderRadius.circular(c.maxWidth * cardCornerShare);
+            return AnimatedContainer(
+              duration: AppAnimations.medium,
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                boxShadow: glow
+                    ? [
+                        BoxShadow(
+                          color: AppColors.gold.withValues(alpha: 0.9),
+                          blurRadius: 22,
+                          spreadRadius: 3,
+                        ),
+                      ]
+                    : const [],
               ),
-            ),
-          ),
+              foregroundDecoration: BoxDecoration(
+                borderRadius: radius,
+                border: Border.all(
+                  color: glow ? AppColors.gold : const Color(0x00000000),
+                  width: 3,
+                  strokeAlign: BorderSide.strokeAlignOutside,
+                ),
+              ),
+              child: ImageRegion(
+                art: ArtRef(
+                  sheet.asset,
+                  image: Size(sheet.width.toDouble(), sheet.height.toDouble()),
+                  region: Rect.fromLTWH(
+                    l.toDouble(),
+                    t.toDouble(),
+                    w.toDouble(),
+                    h.toDouble(),
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
   }
+
+  /// The cards' corner radius as a share of their width, measured off the
+  /// sheets' alpha (17–21% across the twelve; this is their middle).
+  static const double cardCornerShare = 0.19;
 }
 
 /// The universal card back (Cooper, 2026-12-04): ONE picture for every

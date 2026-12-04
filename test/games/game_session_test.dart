@@ -178,6 +178,41 @@ void main() {
     expect(profiles.activeProfile?.agencyOverride, AgencyStage.explore);
   });
 
+  testWidgets('EVERY GAME MOVES AGENCY (Cooper, 2026-12-04): the Grove\'s '
+      'face-up Explore rounds, which are no TIER evidence, still move an '
+      'Explore child on to Decide', (tester) async {
+    final profiles = ProfileState();
+    await tester.runAsync(() async {
+      await profiles.load();
+      final child = await profiles.addProfile('Davis');
+      profiles.selectProfile(child);
+      await profiles.setAgencyOverride(child, AgencyStage.explore);
+    });
+    late BuildContext context;
+    await _withContext(tester, profiles, (c) => context = c);
+    for (final id in [GameLevels.sameDifferent, GameLevels.brightDark]) {
+      expect(profiles.activeProfile?.agencyOverride, AgencyStage.explore);
+      await tester.runAsync(() async {
+        GameSession.recordFinishedSet(
+          context,
+          SetReport(
+            gameType: id,
+            agency: AgencyStage.explore,
+            rounds: [_round(), _round(), _round(), _round()],
+            correctCount: 4,
+          ),
+        );
+      });
+      expect(profiles.activeProfile?.agencyOverride, AgencyStage.decide);
+      await tester.runAsync(
+        () => profiles.setAgencyOverride(
+          profiles.activeProfile!,
+          AgencyStage.explore,
+        ),
+      );
+    }
+  });
+
   testWidgets('a STONE records tier evidence PER GAME from its parts, each '
       'at its own level, while agency reads the merged set', (tester) async {
     final profiles = ProfileState();
