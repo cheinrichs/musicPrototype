@@ -246,7 +246,10 @@ class JourneyState extends ChangeNotifier {
     final made = _p.plan = withIntros(
       plan(current, stoneLength(agency)),
       agency: agency,
-      met: _p.gamesMet,
+      // Not [gamesMet] (Cooper on device, 2026-12-05: Same or Different
+      // and Bright & Dark opened at Decide with no intro): every game he
+      // had met before the intros were built would never have had one.
+      met: _p.introduced,
     );
     _save();
     return made;
@@ -306,6 +309,13 @@ class JourneyState extends ChangeNotifier {
     if (_p.gamesMet.add(gameId)) notifyListeners();
   }
 
+  /// Whether [gameId]'s intro rounds have been played (card 198).
+  bool introduced(String gameId) => _p.introduced.contains(gameId);
+
+  /// Tests: as if [gameId]'s intro rounds had been played.
+  @visibleForTesting
+  void debugIntroduce(String gameId) => _p.introduced.add(gameId);
+
   /// How many of the current stone's parts are finished.
   int get partsDone => _p.partsDone;
 
@@ -328,6 +338,10 @@ class JourneyState extends ChangeNotifier {
         );
         plan.add(StonePart(part.gameId, unplayed, agency: part.agency));
       }
+    }
+    if (plan != null && _p.partsDone < plan.length) {
+      final part = plan[_p.partsDone];
+      if (part.intro) _p.introduced.add(part.gameId);
     }
     _p.partsDone++;
     notifyListeners();
@@ -359,6 +373,10 @@ class _Progress {
   List<StonePart>? plan;
   int partsDone = 0;
   final Set<String> gamesMet = {};
+
+  /// Games whose intro rounds have been played (card 198). Kept apart from
+  /// [gamesMet]: a game met before the intros existed still gets them once.
+  final Set<String> introduced = {};
   bool chestPending = false;
 
   _Progress();
@@ -385,6 +403,7 @@ class _Progress {
           ],
     'partsDone': partsDone,
     'gamesMet': gamesMet.toList(),
+    'introduced': introduced.toList(),
     'chestPending': chestPending,
   };
 
@@ -420,6 +439,9 @@ class _Progress {
           ];
     p.gamesMet.addAll([
       for (final g in (j['gamesMet'] as List? ?? const [])) g as String,
+    ]);
+    p.introduced.addAll([
+      for (final g in (j['introduced'] as List? ?? const [])) g as String,
     ]);
     return p;
   }

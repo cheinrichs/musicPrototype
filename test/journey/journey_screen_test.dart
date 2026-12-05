@@ -1,4 +1,7 @@
+import 'package:ear_trainer/games/game_session.dart';
+import 'package:ear_trainer/games/high_low/models/round_instrumentation.dart';
 import 'package:ear_trainer/games/high_low/screens/high_low_screen.dart';
+import 'package:ear_trainer/models/agency_stage.dart';
 import 'package:ear_trainer/games/loud_quiet/screens/loud_quiet_screen.dart';
 import 'package:ear_trainer/app/config.dart';
 import 'package:ear_trainer/app/rail_shell.dart';
@@ -142,6 +145,62 @@ void main() {
     expect(find.byType(HighLowScreen), findsNothing, reason: 'back on the map');
     expect(find.byType(LoudQuietScreen), findsNothing);
     expect(journey.current, 0, reason: 'the stone keeps its place');
+    await run(tester, const Duration(seconds: 3));
+  });
+
+  testWidgets('finishing a part leaves the game on screen until the iris '
+      'has shut on it; only then does the next part appear (Cooper on '
+      'device, 2026-12-05: it swapped games before the iris closed)', (
+    tester,
+  ) async {
+    await mount(tester);
+    await tester.tap(find.byKey(const ValueKey('stone-0')));
+    await run(tester, const Duration(seconds: 1));
+    GameEntry entryOf(Element e) => switch (e.widget) {
+      HighLowScreen(:final entry) => entry!,
+      LoudQuietScreen(:final entry) => entry!,
+      _ => throw StateError('no game'),
+    };
+    Element game() => [
+      ...find.byType(HighLowScreen).evaluate(),
+      ...find.byType(LoudQuietScreen).evaluate(),
+    ].single;
+    final first = game();
+    final entry = entryOf(first);
+    final type = first.widget.runtimeType;
+    final plan = journey.planFor(AgencyStage.observe);
+    expect(entry.rounds, plan.first.rounds);
+
+    entry.onFinished!(
+      SetReport(
+        gameType: plan.first.gameId,
+        agency: AgencyStage.observe,
+        rounds: [
+          for (var i = 0; i < entry.rounds; i++)
+            RoundInstrumentation(
+              promptNumber: i + 1,
+              waitedForPlaythrough: true,
+              firstResponseCorrect: null,
+              listenAgainCount: 0,
+            ),
+        ],
+        correctCount: entry.rounds,
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(journey.partsDone, 1);
+    expect(game().widget.runtimeType, type, reason: 'still the same game');
+    expect(entryOf(game()), entry, reason: 'and the same part of it');
+
+    await run(tester, const Duration(seconds: 3));
+    expect(entryOf(game()).rounds, plan[1].rounds);
+    expect(
+      game().widget.runtimeType,
+      isNot(type),
+      reason: 'the next part, a different game, once the iris reopens',
+    );
+    await tester.tap(find.byTooltip('Close'));
     await run(tester, const Duration(seconds: 3));
   });
 

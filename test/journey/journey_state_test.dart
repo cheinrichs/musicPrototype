@@ -38,8 +38,9 @@ void main() {
         JourneyState.withIntros(
           JourneyState.plan(2, 5),
           agency: AgencyStage.decide,
-          met: {'high_low'},
+          met: const {},
         ).toString(),
+        reason: 'meeting a game is not the same as its intro rounds',
       );
       b.useProfile('davis');
       expect(b.current, 1);
@@ -194,9 +195,10 @@ void main() {
         'rounds PLAYED (card 224)', () async {
       SharedPreferences.setMockInitialValues({});
       final j = JourneyState();
-      // Every game already met, so no intro rounds (card 198) split parts.
+      // Every game already introduced, so no intro rounds (card 198)
+      // split parts.
       for (final g in JourneyState.games) {
-        j.meet(g);
+        j.debugIntroduce(g);
       }
       final plan = j.planFor(AgencyStage.decide);
       final total = plan.fold(0, (n, p) => n + p.rounds);
@@ -308,6 +310,29 @@ void main() {
         ], reason: 'only the first meeting gets the intro');
         expect(out.where((p) => p.intro).length, 2);
       });
+
+      test(
+        'a game MET before the intros existed still gets them once; '
+        'playing them is what retires them (Cooper on device, 2026-12-05)',
+        () {
+          final j = JourneyState();
+          for (final g in JourneyState.games) {
+            j.meet(g);
+          }
+          final plan = j.planFor(AgencyStage.decide);
+          expect(plan.first.intro, isTrue, reason: 'met is not introduced');
+          final game = plan.first.gameId;
+          j.finishPart(played: 1);
+          expect(j.introduced(game), isTrue);
+          j.completeStone(const []);
+          final next = j.planFor(AgencyStage.decide);
+          expect(
+            next.where((p) => p.gameId == game && p.intro),
+            isEmpty,
+            reason: 'once only',
+          );
+        },
+      );
 
       test('an Explore child gets only the Observe round', () {
         final out = JourneyState.withIntros(

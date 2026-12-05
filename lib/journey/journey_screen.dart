@@ -188,9 +188,6 @@ class _JourneyScreenState extends State<JourneyScreen> {
   late final RailController _rail;
   RailController? _ownRail;
 
-  /// The stone the arrow points on from, once a stone is done.
-  int? _arrowFrom;
-
   Completer<void>? _tap;
 
   @override
@@ -329,7 +326,6 @@ class _JourneyScreenState extends State<JourneyScreen> {
     _sfx(SfxType.tap);
     _journey.meet(_part.gameId);
     setState(() {
-      _arrowFrom = null;
       _beat = _Beat.playing;
     });
     // Dive in: the iris shuts on the stone, the game is set up behind it.
@@ -339,7 +335,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
       _gameVisible = true;
       _layerUp = true;
       _hasGame = true;
-      _segment++;
+      _showNextPart();
     });
     await _openIris();
   }
@@ -373,7 +369,6 @@ class _JourneyScreenState extends State<JourneyScreen> {
   /// any other. No tap.
   Future<void> _passRewardStone() async {
     setState(() {
-      _arrowFrom = null;
       _beat = _Beat.settling;
     });
     await _wait(JourneyTiming.rewardStoneBeat);
@@ -388,6 +383,22 @@ class _JourneyScreenState extends State<JourneyScreen> {
     final agency = part.agency;
     if (level == null || agency == null) return level;
     return math.min(level, GameLevels.playableCeiling(part.gameId, agency));
+  }
+
+  /// The part on screen, and its progress, fixed when its segment begins.
+  ///
+  /// ⚠️ Never read the LIVE part while a game is showing (Cooper on device,
+  /// 2026-12-05): finishing a part moves [JourneyState.partsDone] at once,
+  /// and a game built from the live part swapped to the next part's game,
+  /// visibly, under the old segment, before the iris had closed; then the
+  /// iris opened on that game started afresh, with new instruments.
+  StonePart? _shownPart;
+  ProgressSource? _shownProgress;
+
+  void _showNextPart() {
+    _shownPart = _part;
+    _shownProgress = _stoneProgress;
+    _segment++;
   }
 
   StonePart get _part {
@@ -423,7 +434,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
   Future<void> _onPartFinished(SetReport report) async {
     // A new game's intro rounds (card 198) demonstrate the apparatus below
     // the child's agency: they are not evidence of agency or tier.
-    if (!_part.intro) _reports.add(report);
+    if (!(_shownPart ?? _part).intro) _reports.add(report);
     _lastGame = report.gameType;
     // A skip ends a part early; its unplayed rounds go to the back.
     _journey.finishPart(played: report.completed);
@@ -435,7 +446,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
       await _closeIris();
       if (!mounted) return;
       _journey.meet(_part.gameId);
-      setState(() => _segment++);
+      setState(_showNextPart);
       await _openIris();
       return;
     }
@@ -754,10 +765,9 @@ class _JourneyScreenState extends State<JourneyScreen> {
       await _panTo(back, JourneyTiming.newChestPan);
     }
     if (!mounted) return;
-    setState(() {
-      _arrowFrom = _journey.current - 1;
-      _beat = _Beat.none;
-    });
+    // No arrow onward once the pin has moved (Cooper, 2026-12-05: "not
+    // necessary"): the pin landing on the next stone says it.
+    setState(() => _beat = _Beat.none);
   }
 
   Future<void> _waitForTap() {
@@ -780,7 +790,6 @@ class _JourneyScreenState extends State<JourneyScreen> {
   void _devFinishStone() {
     if (_beat != _Beat.none || _panning) return;
     setState(() {
-      _arrowFrom = null;
       _gameVisible = true;
       _layerUp = true;
       _hasGame = false;
@@ -794,7 +803,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
     while (!JourneyState.isMilestone(_journey.current)) {
       _journey.completeStone(_journey.rewardsForCurrent());
     }
-    setState(() => _arrowFrom = null);
+    setState(() {});
     final g = _geometry();
     _panTo(_offsetFor(g, _journey.current), JourneyTiming.panBack);
   }
@@ -802,7 +811,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
   void _devReset() {
     if (_beat != _Beat.none) return;
     _journey.reset();
-    setState(() => _arrowFrom = null);
+    setState(() {});
     _panTo(0, JourneyTiming.panBack);
   }
 
@@ -919,8 +928,6 @@ class _JourneyScreenState extends State<JourneyScreen> {
             if (showCompanions) _buildCompanion(g, current, clef: true),
             for (var i = 0; i < count; i++) _buildStone(g, i, current),
             if (!_chestHidden && !_chestAwake) _buildChest(g, chestStone),
-            if (_arrowFrom != null && _arrowFrom! + 2 < count)
-              _buildArrow(g, _arrowFrom!),
             if (showCompanions) _buildCompanion(g, current, clef: false),
             _buildPin(g, current),
             if (!_chestHidden && _chestAwake) _buildChestScrim(g),
@@ -1142,32 +1149,8 @@ class _JourneyScreenState extends State<JourneyScreen> {
     );
   }
 
-  /// Onward: from the child's new stone toward the one after it — the
-  /// walked side behind is where Piper and Clef stand.
-  Widget _buildArrow(JourneyMapGeometry g, int from) {
-    final a = g.stoneCentre(from + 1);
-    final b = g.stoneCentre(from + 2);
-    final st = g.stoneSize(from + 1);
-    final mid = Offset.lerp(a, b, 0.5)! - Offset(0, st * 0.35);
-    final s = st * 0.6;
-    return _placed(
-      Rect.fromCenter(center: mid, width: s, height: s),
-      Transform.rotate(
-            angle: (b - a).direction,
-            child: Icon(
-              Icons.double_arrow_rounded,
-              size: s,
-              color: Colors.white,
-              shadows: const [Shadow(blurRadius: 8, color: Colors.black54)],
-            ),
-          )
-          .animate(onPlay: (c) => c.repeat(reverse: true))
-          .moveX(begin: -s * 0.12, end: s * 0.12, duration: 600.ms),
-    );
-  }
-
   Widget _buildStoneLayer(JourneyMapGeometry g) {
-    final part = _part;
+    final part = _shownPart ?? _part;
     final showGame = _beat == _Beat.playing;
     final piper = _piperSpot(g);
     final celebrating = _beat.index >= _Beat.gameFading.index;
@@ -1198,7 +1181,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
                     level: _levelFor(part),
                     rounds: part.rounds,
                     // The bar counts the stone, not this game's share.
-                    progress: _stoneProgress,
+                    progress: _shownProgress ?? _stoneProgress,
                     onFinished: _onPartFinished,
                     onLeave: () => unawaited(_leaveStone()),
                   ),
