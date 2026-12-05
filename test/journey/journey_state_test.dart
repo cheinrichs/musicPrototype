@@ -35,7 +35,11 @@ void main() {
       expect(b.completedAt.length, 2);
       expect(
         b.planFor(AgencyStage.decide).toString(),
-        JourneyState.plan(2, 5).toString(),
+        JourneyState.withIntros(
+          JourneyState.plan(2, 5),
+          agency: AgencyStage.decide,
+          met: {'high_low'},
+        ).toString(),
       );
       b.useProfile('davis');
       expect(b.current, 1);
@@ -190,6 +194,10 @@ void main() {
         'rounds PLAYED (card 224)', () async {
       SharedPreferences.setMockInitialValues({});
       final j = JourneyState();
+      // Every game already met, so no intro rounds (card 198) split parts.
+      for (final g in JourneyState.games) {
+        j.meet(g);
+      }
       final plan = j.planFor(AgencyStage.decide);
       final total = plan.fold(0, (n, p) => n + p.rounds);
       expect(total, 5);
@@ -276,4 +284,69 @@ void main() {
       }
     });
   });
+
+  group(
+    'a new game opens with one Observe and one Explore round (card 198)',
+    () {
+      final parts = [
+        const StonePart('high_low', 2),
+        const StonePart('loud_quiet', 2),
+        const StonePart('high_low', 1),
+      ];
+
+      test('a Decide child meeting a game: Observe, Explore, then Decide', () {
+        final out = JourneyState.withIntros(
+          parts,
+          agency: AgencyStage.decide,
+          met: {'loud_quiet'},
+        );
+        expect(out.map((p) => p.toString()), [
+          'high_low×1(observe)',
+          'high_low×1(explore)',
+          'loud_quiet×2',
+          'high_low×1',
+        ], reason: 'only the first meeting gets the intro');
+        expect(out.where((p) => p.intro).length, 2);
+      });
+
+      test('an Explore child gets only the Observe round', () {
+        final out = JourneyState.withIntros(
+          parts,
+          agency: AgencyStage.explore,
+          met: const {},
+        );
+        expect(out.map((p) => p.toString()), [
+          'high_low×1(observe)',
+          'high_low×1',
+          'loud_quiet×1(observe)',
+          'loud_quiet×1',
+          'high_low×1',
+        ]);
+        expect(
+          out.fold(0, (n, p) => n + p.rounds),
+          5,
+          reason: 'intro rounds are rounds of the stone',
+        );
+      });
+
+      test('an Observe child, or games already met, change nothing', () {
+        expect(
+          JourneyState.withIntros(
+            parts,
+            agency: AgencyStage.observe,
+            met: const {},
+          ),
+          parts,
+        );
+        expect(
+          JourneyState.withIntros(
+            parts,
+            agency: AgencyStage.decide,
+            met: {'high_low', 'loud_quiet'},
+          ),
+          parts,
+        );
+      });
+    },
+  );
 }

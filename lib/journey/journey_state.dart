@@ -24,13 +24,24 @@ class Reward {
 
 /// One game's share of a stone: which game, how many rounds.
 @immutable
+///
+/// [agency] is set only on a NEW game's intro rounds (card 198): a game the
+/// child hasn't met opens with one Observe round and one Explore round,
+/// then plays at the child's own agency (null here). What varies per game
+/// is familiarity with the apparatus, never the child's agency, which
+/// stays one global value.
 class StonePart {
   final String gameId;
   final int rounds;
-  const StonePart(this.gameId, this.rounds);
+  final AgencyStage? agency;
+  const StonePart(this.gameId, this.rounds, {this.agency});
+
+  /// An intro round: a demonstration of a new game's apparatus, kept out
+  /// of agency and tier evidence.
+  bool get intro => agency != null;
 
   @override
-  String toString() => '$gameId×$rounds';
+  String toString() => '$gameId×$rounds${intro ? '(${agency!.name})' : ''}';
 }
 
 /// The Journey: which stone the child is on, what they have earned, and how
@@ -232,7 +243,11 @@ class JourneyState extends ChangeNotifier {
   List<StonePart> planFor(AgencyStage agency) {
     final existing = _p.plan;
     if (existing != null) return existing;
-    final made = _p.plan = plan(current, stoneLength(agency));
+    final made = _p.plan = withIntros(
+      plan(current, stoneLength(agency)),
+      agency: agency,
+      met: _p.gamesMet,
+    );
     _save();
     return made;
   }
@@ -248,6 +263,38 @@ class JourneyState extends ChangeNotifier {
       g = (g + 1) % games.length;
     }
     return parts;
+  }
+
+  /// [parts] with a new game's intro rounds in front of its first part
+  /// (card 198): one Observe round, then one Explore round, each below the
+  /// child's own [agency] only. They are rounds OF the stone, taking the
+  /// part's own slots, and the rest of the part plays at the child's
+  /// agency. A one-round part that needs two intro rounds plays both, so
+  /// that stone is a round longer; its progress dots count it.
+  static List<StonePart> withIntros(
+    List<StonePart> parts, {
+    required AgencyStage agency,
+    required Set<String> met,
+  }) {
+    final intro = [
+      for (final a in AgencyStage.values)
+        if (a.index < agency.index) a,
+    ];
+    if (intro.isEmpty) return parts;
+    final seen = {...met};
+    final out = <StonePart>[];
+    for (final part in parts) {
+      if (!seen.add(part.gameId)) {
+        out.add(part);
+        continue;
+      }
+      for (final a in intro) {
+        out.add(StonePart(part.gameId, 1, agency: a));
+      }
+      final rest = part.rounds - intro.length;
+      if (rest > 0) out.add(StonePart(part.gameId, rest));
+    }
+    return out;
   }
 
   /// The games the child has met in the Journey — what lets a game into
@@ -274,8 +321,12 @@ class JourneyState extends ChangeNotifier {
       final part = plan[_p.partsDone];
       final unplayed = part.rounds - played.clamp(0, part.rounds);
       if (unplayed > 0) {
-        plan[_p.partsDone] = StonePart(part.gameId, part.rounds - unplayed);
-        plan.add(StonePart(part.gameId, unplayed));
+        plan[_p.partsDone] = StonePart(
+          part.gameId,
+          part.rounds - unplayed,
+          agency: part.agency,
+        );
+        plan.add(StonePart(part.gameId, unplayed, agency: part.agency));
       }
     }
     _p.partsDone++;
@@ -325,7 +376,12 @@ class _Progress {
     'plan': plan == null
         ? null
         : [
-            for (final p in plan!) {'game': p.gameId, 'rounds': p.rounds},
+            for (final p in plan!)
+              {
+                'game': p.gameId,
+                'rounds': p.rounds,
+                if (p.agency != null) 'agency': p.agency!.name,
+              },
           ],
     'partsDone': partsDone,
     'gamesMet': gamesMet.toList(),
@@ -354,7 +410,13 @@ class _Progress {
         ? null
         : [
             for (final s in plan)
-              StonePart((s as Map)['game'] as String, s['rounds'] as int),
+              StonePart(
+                (s as Map)['game'] as String,
+                s['rounds'] as int,
+                agency: s['agency'] == null
+                    ? null
+                    : AgencyStage.values.byName(s['agency'] as String),
+              ),
           ];
     p.gamesMet.addAll([
       for (final g in (j['gamesMet'] as List? ?? const [])) g as String,

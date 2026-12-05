@@ -382,6 +382,13 @@ class _JourneyScreenState extends State<JourneyScreen> {
     await _wait(JourneyTiming.pinMoves + JourneyTiming.arriveOnMap);
   }
 
+  int? _levelFor(StonePart part) {
+    final level = _profiles()?.activeProfile?.levelOf(part.gameId);
+    final agency = part.agency;
+    if (level == null || agency == null) return level;
+    return math.min(level, GameLevels.playableCeiling(part.gameId, agency));
+  }
+
   StonePart get _part {
     final plan = _journey.planFor(_agency);
     return plan[_journey.partsDone.clamp(0, plan.length - 1)];
@@ -413,7 +420,9 @@ class _JourneyScreenState extends State<JourneyScreen> {
   }
 
   Future<void> _onPartFinished(SetReport report) async {
-    _reports.add(report);
+    // A new game's intro rounds (card 198) demonstrate the apparatus below
+    // the child's agency: they are not evidence of agency or tier.
+    if (!_part.intro) _reports.add(report);
     _lastGame = report.gameType;
     // A skip ends a part early; its unplayed rounds go to the back.
     _journey.finishPart(played: report.completed);
@@ -1180,9 +1189,12 @@ class _JourneyScreenState extends State<JourneyScreen> {
                 key: ValueKey('segment-$_segment'),
                 child: gameScreens[part.gameId]!(
                   GameEntry(
-                    agency: _agency,
-                    // The child's level in THIS game (tier is per game).
-                    level: _profiles()?.activeProfile?.levelOf(part.gameId),
+                    // A new game's intro rounds play below the child's
+                    // agency (card 198); every other part at it.
+                    agency: part.agency ?? _agency,
+                    // The child's level in THIS game (tier is per game),
+                    // held to what an intro round's agency can play.
+                    level: _levelFor(part),
                     rounds: part.rounds,
                     // The bar counts the stone, not this game's share.
                     progress: _stoneProgress,
