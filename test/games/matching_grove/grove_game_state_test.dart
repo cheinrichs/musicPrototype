@@ -6,6 +6,7 @@ import 'package:ear_trainer/audio/spoken_line.dart';
 import 'package:ear_trainer/games/drag_rescue.dart';
 import 'package:ear_trainer/games/high_low/models/high_low_instrument.dart';
 import 'package:ear_trainer/games/matching_grove/audio/grove_audio.dart';
+import 'package:ear_trainer/games/matching_grove/audio/grove_voice_line.dart';
 import 'package:ear_trainer/games/matching_grove/state/grove_game_state.dart';
 import 'package:ear_trainer/models/agency_stage.dart';
 import 'package:ear_trainer/models/game_status.dart';
@@ -395,5 +396,157 @@ void main() {
     await tester.pump(_comparison + GroveGameState.stallDelay * 2);
     expect(observeAudio.spoken, isEmpty);
     observe.dispose();
+  });
+
+  group('Cooper\'s lines (2026-12-05), heard as if recorded', () {
+    setUp(() => GroveVoiceLine.debugRecorded = GroveVoiceLine.values.toSet());
+    tearDown(() => GroveVoiceLine.debugRecorded = null);
+
+    List<GroveVoiceLine> groveLines(_FakeGrove a) =>
+        a.spoken.whereType<GroveVoiceLine>().toList();
+
+    testWidgets('Observe: the intro BEFORE the melodies on each character\'s '
+        'first round; what was heard after them; the cards line once the '
+        'pair has flown', (tester) async {
+      final audio = _FakeGrove();
+      final game = _game(audio)..startGame();
+      await tester.pump();
+      expect(groveLines(audio), [GroveVoiceLine.grovePiperListen]);
+      expect(audio.played, hasLength(1), reason: 'melody A after the intro');
+      await tester.pump(_comparison);
+      final same = game.currentRound!.same;
+      expect(
+        groveLines(audio).last,
+        GroveVoiceLine.heard(piper: true, same: same),
+      );
+      game.tapPair(game.highlightStump!);
+      await tester.pump(GroveGameState.answerFlight);
+      expect(
+        groveLines(audio).last,
+        GroveVoiceLine.cards(piper: true, same: same),
+      );
+      // Round 2 is Clef's first: his intro. Round 3 is Piper's second: none.
+      game.tapArrow();
+      await tester.pump();
+      expect(groveLines(audio).last, GroveVoiceLine.groveClefListen);
+      await tester.pump(_comparison);
+      game.tapPair(game.highlightStump!);
+      await tester.pump(GroveGameState.answerFlight);
+      final before = groveLines(audio).length;
+      game.tapArrow();
+      await tester.pump();
+      expect(groveLines(audio).length, before, reason: 'no second intro');
+      await tester.pump(_comparison);
+      game.dispose();
+    });
+
+    testWidgets('Explore: the long instruction on each character\'s first '
+        'round, the short ask after; a right pop says the cards line', (
+      tester,
+    ) async {
+      final audio = _FakeGrove();
+      final game = _game(audio, stage: AgencyStage.explore)..startGame();
+      final asks = <GroveVoiceLine>[];
+      for (var i = 0; i < 3; i++) {
+        await tester.pump();
+        await tester.pump(_comparison);
+        asks.add(groveLines(audio).last);
+        final round = game.currentRound!;
+        game.popBubble(round.answerStump);
+        await tester.pump(GroveGameState.bubbleBurst);
+        await tester.pump(GroveGameState.answerFlight);
+        expect(
+          groveLines(audio).last,
+          GroveVoiceLine.cards(piper: i.isEven, same: round.same),
+        );
+        await tester.pump(GroveGameState.matchedHold);
+      }
+      expect(asks, [
+        GroveVoiceLine.grovePiperExploreIntro,
+        GroveVoiceLine.groveClefExploreIntro,
+        GroveVoiceLine.grovePiperExploreAsk,
+      ]);
+      await tester.pump(_comparison);
+      game.dispose();
+    });
+
+    testWidgets('Decide: the intro on each character\'s first round only', (
+      tester,
+    ) async {
+      final audio = _FakeGrove();
+      final game = _game(audio, stage: AgencyStage.decide)..startGame();
+      final perRound = <List<GroveVoiceLine>>[];
+      for (var i = 0; i < 3; i++) {
+        final before = groveLines(audio).length;
+        await tester.pump();
+        await tester.pump(_comparison);
+        perRound.add(groveLines(audio).sublist(before));
+        game.dropCandidate(game.currentRound!.answerCandidate);
+        await tester.pump(
+          GroveGameState.celebrationFor(turnsOver: true) +
+              const Duration(milliseconds: 20),
+        );
+      }
+      expect(perRound[0], [GroveVoiceLine.grovePiperDecideIntro]);
+      expect(perRound[1].first, GroveVoiceLine.groveClefDecideIntro);
+      expect(
+        perRound[2].where(
+          (l) =>
+              l == GroveVoiceLine.grovePiperDecideIntro ||
+              l == GroveVoiceLine.groveClefDecideIntro,
+        ),
+        isEmpty,
+      );
+      await tester.pump(_comparison);
+      game.dispose();
+    });
+
+    testWidgets('a replay never asks again', (tester) async {
+      final audio = _FakeGrove();
+      final game = _game(audio, stage: AgencyStage.explore)..startGame();
+      await tester.pump();
+      await tester.pump(_comparison);
+      final n = groveLines(audio).length;
+      game.replay();
+      await tester.pump(_comparison);
+      expect(groveLines(audio).length, n);
+      game.dispose();
+    });
+  });
+
+  testWidgets('UNRECORDED LINES STAY SILENT: no Grove line speaks before its '
+      'take exists', (tester) async {
+    final audio = _FakeGrove();
+    final game = _game(audio)..startGame();
+    await tester.pump();
+    await tester.pump(_comparison);
+    game.tapPair(game.highlightStump!);
+    await tester.pump(GroveGameState.answerFlight);
+    expect(audio.spoken.whereType<GroveVoiceLine>(), isEmpty);
+    game.dispose();
+  });
+
+  testWidgets('ANY CARD HEARS BOTH MELODIES AGAIN, right or wrong (Cooper, '
+      '2026-12-05): never before the first hearing, never a verdict', (
+    tester,
+  ) async {
+    final audio = _FakeGrove();
+    final game = _game(audio, stage: AgencyStage.explore)..startGame();
+    await tester.pump();
+    game.tapCard();
+    game.tapPair(0);
+    expect(audio.played, hasLength(1), reason: 'the first hearing runs on');
+    await tester.pump(_comparison);
+    for (final stump in [0, 1]) {
+      final played = audio.played.length;
+      game.tapPair(stump);
+      await tester.pump();
+      expect(game.playingSide, 0);
+      await tester.pump(_comparison);
+      expect(audio.played.length, played + 2);
+    }
+    expect(game.resolved, isFalse);
+    expect(game.records, isEmpty, reason: 'a tap is not an answer');
+    game.dispose();
   });
 }

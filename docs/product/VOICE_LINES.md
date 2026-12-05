@@ -23,7 +23,7 @@ take became which key).
 
 Update this file in the same commit as any line that is recorded, wired, unwired or retired.
 
-Status checked against the code on 2026-12-01.
+Status checked against the code on 2026-12-05.
 
 ## ⚠️ One script, no age bands (Cooper, 2026-11-29)
 
@@ -39,20 +39,32 @@ diverge. **Not wired:** the two High vs Low A1 "after" lines the Doc strikes thr
 yet (a Journey stone's set leaves at once, and card 196 removed "play again", which the
 "Again?" takes promise). Cooper's call where they go.
 
-**Same or Different (the Matching Grove) speaks again** (Cooper, 2026-12-04: "character
-lines can be added to Grove"; silent from 2026-11-29 until then). Only what is recorded
-plays, as Bright & Dark: the shared stall nudge at Explore and "Hmm" on two wrong in a
-row, Piper and Clef taking turns by round. Its own lines, from Cooper's Melody Cards
-design, are written and NOT RECORDED (nothing speaks them yet):
+**Same or Different (the Matching Grove).** Cooper settled its lines on 2026-12-05 ("matching"
+everywhere, never "same"). They are WIRED and NOT RECORDED: each plays once its take is in
+`assets/audio/voice/` and listed in `GroveVoiceLine.recorded`
+(`lib/games/matching_grove/audio/grove_voice_line.dart`); a test holds the list to exactly the
+files on disk. Until then the Grove plays only the shared recorded lines: Explore's stall nudge,
+and "Hmm" on two wrong in a row. Piper and Clef take turns by round (Piper first). The long
+lines play on each character's FIRST round of a set only, as in the other games.
 
-| Line | When | Who |
+| Line | When | Takes (file name) |
 |---|---|---|
-| "Those melodies match!" | Observe, after both melodies, when they match | the round's speaker |
-| "Those melodies sound different!" | Observe, after both melodies, when they differ | the round's speaker |
-| "Do those melodies match, or are they different?" | Explore and Decide, after both melodies | the round's speaker |
+| "Listen to the melodies coming from each side." | Observe, first round per character, BEFORE the melodies | `groveClefListen`, `grovePiperListen` |
+| "Those melodies match!" | Observe, after both melodies, when they match | `groveClefTheyMatch`, `grovePiperTheyMatch` |
+| "Those melodies sound different!" | Observe, after both melodies, when they differ | `groveClefTheyDiffer`, `grovePiperTheyDiffer` |
+| "Matching melodies, matching cards." | The answer joins the melody cards: Observe's fly-up, Explore's right pop, Decide's right card | `groveClefMatchingCards`, `grovePiperMatchingCards` |
+| "Different melodies, different cards." | The same, when they differ | `groveClefDifferentCards`, `grovePiperDifferentCards` |
+| "Matching melodies get the matching cards, but different melodies get the different cards. Pop the bubble on the correct cards." | Explore, first round per character, after both melodies | `groveClefExploreIntro`, `grovePiperExploreIntro` |
+| "Match or different? Pop the bubble on the correct cards." | Explore, later rounds, after both melodies | `groveClefExploreAsk`, `grovePiperExploreAsk` |
+| "Complete the set. A matching melody gets a matching card, different melodies get a different card. Slide it up." | Decide, first round per character, after both melodies | `groveClefDecideIntro`, `grovePiperDecideIntro` |
 
-Each needs both characters' takes (rule 12: no pole word). The Grove still stops any
-line sounding from another screen before its first melody.
+16 takes. A wrong pop or a wrong card says nothing (control of error). A replay never asks
+again. A child's pop, drop or tap silences any line. The next round waits for the cards line to
+finish. Decide's later rounds have no line (Cooper gave Decide the intro only).
+
+Also 2026-12-05: Observe's answering pair PULSES on its stump until tapped (it replaced the gold
+ring), and tapping any card that is not the answer gesture hears both melodies again, at every
+level, right card or wrong.
 
 ### How the rules are built in
 

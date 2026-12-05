@@ -186,7 +186,7 @@ void main() {
 
   testWidgets('the melody cards: none until each melody\'s last note; then '
       'up in the row above, the card back at Decide, and a tap on one hears '
-      'that melody again', (tester) async {
+      'BOTH melodies again (Cooper, 2026-12-05)', (tester) async {
     await mount(tester, AgencyStage.decide);
     expect(find.byKey(const ValueKey('grove-melody-tap-0')), findsNothing);
     await playThrough(tester);
@@ -207,7 +207,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('grove-melody-tap-1')));
     await tester.pump();
-    expect(game.playingSide, 1);
+    expect(game.playingSide, 0, reason: 'melody A first, then B');
     expect(game.melodyFaceUp, isFalse, reason: 'a replay never turns it');
     await playThrough(tester);
     await finish(tester);

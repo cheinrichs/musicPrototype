@@ -315,7 +315,9 @@ class _GroveScreenState extends State<GroveScreen> {
       child: GestureDetector(
         key: ValueKey('grove-melody-tap-$side'),
         behavior: HitTestBehavior.opaque,
-        onTap: () => _game.replaySide(side),
+        // Any card hears BOTH melodies again (Cooper, 2026-12-05); a grove
+        // still hears its own.
+        onTap: _game.tapCard,
         child: Center(
           child:
               SizedBox.fromSize(
@@ -380,12 +382,20 @@ class _GroveScreenState extends State<GroveScreen> {
               onTap: () => _game.tapPair(stump),
               child: _bouncing(
                 _game.bouncesOf(stump),
-                _GroveCard(
-                  instrument: round.instrument,
-                  variant: round.pairVariant(stump, card),
-                  // Lit on its stump (Observe), then with the melody cards
-                  // once the rows agree.
-                  glow: flown ? _game.matched : lit,
+                // Observe's answering pair PULSES on its stump until it is
+                // tapped (Cooper, 2026-12-05: "grow slightly bigger and
+                // smaller, until the child taps it"); it replaced the gold
+                // ring. A deliberate exception to "no idle looping motion":
+                // it marks the one thing to tap, and stops on the tap.
+                _Pulse(
+                  key: ValueKey('grove-pulse-$stump-$card'),
+                  active: lit && !flown,
+                  child: _GroveCard(
+                    instrument: round.instrument,
+                    variant: round.pairVariant(stump, card),
+                    // Glows with the melody cards once the rows agree.
+                    glow: flown && _game.matched,
+                  ),
                 ),
               ),
             ),
@@ -621,6 +631,63 @@ class _GroveScreenState extends State<GroveScreen> {
       ),
     );
   }
+}
+
+/// A gentle grow-and-shrink while [active]; at rest otherwise.
+class _Pulse extends StatefulWidget {
+  const _Pulse({super.key, required this.active, required this.child});
+
+  final bool active;
+  final Widget child;
+
+  /// One swell (grow, then shrink back), and how far it grows.
+  static const Duration period = Duration(milliseconds: 1400);
+  static const double grow = 0.07;
+
+  @override
+  State<_Pulse> createState() => _PulseState();
+}
+
+class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: _Pulse.period,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.active) _c.repeat();
+  }
+
+  @override
+  void didUpdateWidget(_Pulse old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !_c.isAnimating) {
+      _c.repeat();
+    } else if (!widget.active && _c.isAnimating) {
+      _c
+        ..stop()
+        ..value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _c,
+    builder: (context, child) => Transform.scale(
+      // 0 → 1 → 0 over a period, eased at both ends.
+      scale: 1 + _Pulse.grow * (1 - math.cos(_c.value * 2 * math.pi)) / 2,
+      child: child,
+    ),
+    child: widget.child,
+  );
 }
 
 /// One card: [variant] (0 or 1) of [instrument]'s sheet, fitted to its box.

@@ -7,6 +7,7 @@ import '../../drag_rescue.dart';
 
 import '../../../audio/sfx_type.dart';
 import '../../../audio/shared_voice_line.dart';
+import '../audio/grove_voice_line.dart';
 import '../../../audio/spoken_line.dart';
 import '../../../models/agency_stage.dart';
 import '../../../models/game_status.dart';
@@ -19,14 +20,21 @@ import '../models/grove_round.dart';
 /// The Matching Grove (MATCHING_GROVE_SPEC.md): two melodies from the
 /// hidden groves, and the cards that show whether they matched.
 ///
-/// **Voice: only what is recorded** (as Bright & Dark). Silent from
-/// 2026-11-29 (Cooper's play-test without lines) until 2026-12-04, when he
-/// brought the lines back ("character lines can be added to Grove"). The
-/// Grove's own lines (docs/product/VOICE_LINES.md, "Same or Different")
-/// are written, not recorded, so nothing speaks them yet. The shared lines
-/// that are recorded play: Explore's stall nudge, and "Hmm" on a pattern
-/// (two wrong in a row, never one). Piper and Clef take turns by round:
-/// both are on screen and neither owns an answer.
+/// **Voice: only what is recorded** (as Bright & Dark). The Grove's own
+/// lines ([GroveVoiceLine], Cooper's wording of 2026-12-05) are wired and
+/// each plays once its take exists; until then the round is silent there.
+/// Piper and Clef take turns by round: both are on screen and neither owns
+/// an answer. Each character's FIRST round of a set gets the long line.
+/// - Observe: "Listen to the melodies coming from each side" (first round,
+///   before the melodies); after them "Those melodies match!" / "…sound
+///   different!"; when the pair flies up, "Matching melodies, matching
+///   cards" / "Different melodies, different cards".
+/// - Explore: after the melodies, the long instruction (first round) or
+///   "Match or different? Pop the bubble on the correct cards."
+/// - Decide: after the melodies, "Complete the set…" (first round only).
+/// - Explore and Decide reuse Observe's cards line on a right answer.
+/// The shared recorded lines play too: Explore's stall nudge, and "Hmm" on
+/// a pattern (two wrong in a row, never one).
 ///
 /// **MELODY CARDS (Cooper's redesign, 2026-12-04).** Each melody becomes a
 /// card: on its LAST NOTE a card comes out of its grove and floats up to
@@ -52,8 +60,14 @@ import '../models/grove_round.dart';
 ///   back, with no comment, and the cards stay down (card 212, control of
 ///   error): only a right answer is ever turned over.
 ///
-/// Tapping a melody card (or its grove) hears that melody again, and never
-/// turns it over or makes another card. Tapping a character hears both.
+/// Tapping any card that is not the answer gesture (a melody card, a
+/// stump's pair, a candidate) hears BOTH melodies again, right card or
+/// wrong alike, at every level (Cooper, 2026-12-05); it never turns a card
+/// over or makes another. Tapping a grove hears its own melody; tapping a
+/// character hears both.
+///
+/// Observe's answering pair PULSES on its stump until it is tapped
+/// (Cooper, 2026-12-05; it replaced the gold ring).
 ///
 /// **Counted** (Cooper, 2026-12-04: "all games in dev should be added to
 /// the journey map"): a Journey stone draws it, and its sets reach
@@ -144,6 +158,12 @@ class GroveGameState extends ChangeNotifier {
   bool _matched = false;
   Timer? _stallTimer;
   bool _stallSpoken = false;
+  bool _askedThisRound = false;
+
+  /// Which characters have given their long first-round line this set
+  /// (true: Piper). Cooper, 2026-12-05: "characters first round as in
+  /// other games".
+  final Set<bool> _introduced = {};
   int _wrongStreak = 0;
   SpokenLine? _speakingLine;
   int _speakingGeneration = 0;
@@ -283,7 +303,7 @@ class GroveGameState extends ChangeNotifier {
     if (currentRound == null) return null;
     return switch (agencyStage) {
       AgencyStage.observe => 'Tap the cards that light up.',
-      AgencyStage.explore => 'Same tunes? Pop a bubble.',
+      AgencyStage.explore => 'Match or different? Pop one.',
       AgencyStage.decide => 'Finish the pair you heard.',
     };
   }
@@ -301,6 +321,7 @@ class GroveGameState extends ChangeNotifier {
     _index = 0;
     _correct = 0;
     _records.clear();
+    _introduced.clear();
     _rescue.startSet();
     _startRound();
   }
@@ -327,6 +348,7 @@ class GroveGameState extends ChangeNotifier {
     _matched = false;
     _stallTimer?.cancel();
     _stallSpoken = false;
+    _askedThisRound = false;
     _wrongStreak = 0;
     _stopSpeaking();
     _bounces.fillRange(0, _bounces.length, 0);
@@ -363,8 +385,18 @@ class GroveGameState extends ChangeNotifier {
     }
     _a = a;
     _b = b;
+    // Observe opens with its intro on each character's first round, BEFORE
+    // the melodies (rule 4: talk in the gaps).
+    if (agencyStage == AgencyStage.observe && _introDue()) {
+      await _say(GroveVoiceLine.listen(piper: _piperSpeaks));
+      if (token != _token || _disposed) return;
+    }
     await _playComparison(token);
   }
+
+  /// Whether this round's character still has their long first-round line
+  /// to give; asking marks it given.
+  bool _introDue() => _introduced.add(_piperSpeaks);
 
   /// Melody A from the left grove, a breath, then melody B from the right.
   Future<void> _playComparison(int token) async {
@@ -390,8 +422,51 @@ class GroveGameState extends ChangeNotifier {
     _playingSide = null;
     _heardBoth = true;
     _status = GameStatus.awaitingInput;
-    _armStall();
     notifyListeners();
+    // After the first full hearing only, never a replay: Observe names what
+    // was heard, Explore and Decide ask. The child can answer over it (an
+    // answer silences it), and the stall clock starts once it is said.
+    if (!_askedThisRound) {
+      _askedThisRound = true;
+      final line = _afterMelodiesLine();
+      if (line != null) {
+        await _say(line);
+        if (token != _token || _disposed) return;
+      }
+    }
+    _armStall();
+  }
+
+  GroveVoiceLine? _afterMelodiesLine() {
+    final round = currentRound;
+    if (round == null) return null;
+    final piper = _piperSpeaks;
+    return switch (agencyStage) {
+      AgencyStage.observe => GroveVoiceLine.heard(
+        piper: piper,
+        same: round.same,
+      ),
+      AgencyStage.explore => GroveVoiceLine.exploreAsk(
+        piper: piper,
+        intro: _introDue(),
+      ),
+      // Decide's later rounds go without a line (Cooper gave it the intro
+      // only).
+      AgencyStage.decide =>
+        _introDue() ? GroveVoiceLine.decideIntro(piper: piper) : null,
+    };
+  }
+
+  /// [line], if its take exists; otherwise nothing, at once.
+  Future<void> _say(GroveVoiceLine line) =>
+      line.isRecorded ? _speak(line) : Future<void>.value();
+
+  /// The answer has joined the melody cards: "Matching melodies, matching
+  /// cards" (or different), at every level.
+  Future<void> _sayCards() {
+    final round = currentRound;
+    if (round == null) return Future<void>.value();
+    return _say(GroveVoiceLine.cards(piper: _piperSpeaks, same: round.same));
   }
 
   Future<void> _speak(SpokenLine line) async {
@@ -483,15 +558,29 @@ class GroveGameState extends ChangeNotifier {
       _flown = true;
       final token = _token;
       _sceneTimer?.cancel();
+      _stopSpeaking();
       _sceneTimer = Timer(answerFlight, () {
         if (token != _token || _disposed) return;
         _matched = true;
         notifyListeners();
+        unawaited(_sayCards());
       });
-    } else if (!(_flown && stump == highlightStump)) {
-      _bounces[stump]++;
+    } else {
+      // Any other card: a bounce, and both melodies again — never a
+      // verdict (Cooper, 2026-12-05, at every level).
+      if (!(_flown && stump == highlightStump)) _bounces[stump]++;
+      tapCard();
     }
     notifyListeners();
+  }
+
+  /// A tap on a card that is not the answer gesture (a melody card, a
+  /// stump's pair, a candidate): both melodies again, right or wrong card
+  /// alike (Cooper, 2026-12-05). Only once both have played, so a tap never
+  /// cuts the first hearing short.
+  void tapCard() {
+    if (!_heardBoth) return;
+    replay();
   }
 
   /// Observe's fly-up glow, kept apart from [_timer] (the melodies' gap):
@@ -506,6 +595,7 @@ class GroveGameState extends ChangeNotifier {
     _bounces[2 + side]++;
     // Tapping and tapping with no drag starts the ghost (card 158).
     if (canDrop) _rescue.tap(debugRoundElapsed ?? _roundClock.elapsed);
+    tapCard();
     notifyListeners();
   }
 
@@ -645,7 +735,11 @@ class GroveGameState extends ChangeNotifier {
     _matched = true;
     _audio.playSfx(SfxType.correct);
     notifyListeners();
+    final said = _sayCards();
     await _wait(matchedHold);
+    if (token != _token) return;
+    // The next round waits for the line to finish (rule 4).
+    await said;
     if (token != _token) return;
     _advance();
   }
