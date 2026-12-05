@@ -48,6 +48,9 @@ class RoundLogEntry {
   final int missedDrops;
   final int? durationMs;
 
+  /// Decide's ghosted drag was shown (card 158).
+  final bool ghostShown;
+
   const RoundLogEntry({
     required this.at,
     required this.profileId,
@@ -66,6 +69,7 @@ class RoundLogEntry {
     required this.wrongTapCount,
     required this.missedDrops,
     required this.durationMs,
+    this.ghostShown = false,
   });
 
   factory RoundLogEntry.fromRound(
@@ -100,6 +104,7 @@ class RoundLogEntry {
     wrongTapCount: r.wrongTapCount,
     missedDrops: r.missedDropDistances.length,
     durationMs: r.durationMs,
+    ghostShown: r.ghostShown,
   );
 
   bool get eased => level != null && childLevel != null && level! < childLevel!;
@@ -123,6 +128,7 @@ class RoundLogEntry {
     'wrongTaps': wrongTapCount,
     'missedDrops': missedDrops,
     'ms': durationMs,
+    'ghost': ghostShown,
   };
 
   static RoundLogEntry? fromJson(Map<String, Object?> j) {
@@ -145,6 +151,7 @@ class RoundLogEntry {
         wrongTapCount: j['wrongTaps'] as int? ?? 0,
         missedDrops: j['missedDrops'] as int? ?? 0,
         durationMs: j['ms'] as int?,
+        ghostShown: j['ghost'] as bool? ?? false,
       );
     } catch (_) {
       return null; // A malformed entry is dropped, never fatal.

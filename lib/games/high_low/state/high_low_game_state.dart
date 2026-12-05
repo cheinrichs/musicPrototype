@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import '../../drag_rescue.dart';
 import '../../../audio/audio_controller.dart';
 import '../../../audio/sfx_type.dart';
 import '../../../audio/shared_voice_line.dart';
@@ -358,6 +359,10 @@ class HighLowGameState extends ChangeNotifier {
   bool? _firstResponseCorrect;
   int _listenAgainCount = 0;
 
+  /// Decide's ghosted drag (Trello card 158): when it fires, and which pass
+  /// of it is showing (0 when none). See [DragRescue].
+  late final DragRescue _rescue = DragRescue(notifyListeners);
+
   HighLowGameState({
     AudioController? audio,
     PromptGenerator? generator,
@@ -623,6 +628,18 @@ class HighLowGameState extends ChangeNotifier {
   bool get canDrop =>
       agencyStage == AgencyStage.decide && _status != GameStatus.completed;
 
+  /// Which pass of Decide's ghosted drag is showing, counting from 1, or 0
+  /// when none is (card 158). Each pass is a fresh flight.
+  int get ghostPass => _rescue.pass;
+
+  /// The side the ghost carries to the slot: the correct one, on purpose
+  /// (see [RoundInstrumentation.ghostShown]). Null while no ghost shows.
+  int? get ghostSide => _rescue.pass > 0 ? currentPrompt?.answerSide : null;
+
+  /// The child picked an instrument up: any drag attempt, right or wrong,
+  /// ends the ghost and keeps it away for the rest of the set.
+  void dragStarted() => _rescue.dragStarted();
+
   /// Which character owns this round's pole — Piper the low one, Clef the
   /// high one (Trello card 101). This is who is *asking* (her voice line,
   /// her pose), not a drop target: the target is a slot on the tree near
@@ -656,6 +673,7 @@ class HighLowGameState extends ChangeNotifier {
     _results.clear();
     _instrumentation.clear();
     _asksThisSet.clear();
+    _rescue.startSet();
     _startRound();
   }
 
@@ -755,6 +773,11 @@ class HighLowGameState extends ChangeNotifier {
   /// Times each round for the per-round log.
   final Stopwatch _roundClock = Stopwatch();
 
+  /// Stands in for [_roundClock] in tests: a Stopwatch doesn't follow the
+  /// test's fake clock.
+  @visibleForTesting
+  Duration? debugRoundElapsed;
+
   void _startRound() {
     _roundClock
       ..reset()
@@ -782,6 +805,7 @@ class HighLowGameState extends ChangeNotifier {
     _landingNoteTimer?.cancel();
     _landingNoteTimer = null;
     _listenAgainCount = 0;
+    _rescue.startRound();
     _missedDrops.clear();
     _correctTapCumulative = 0;
     _wrongTapCount = 0;
@@ -1099,6 +1123,10 @@ class HighLowGameState extends ChangeNotifier {
     _soundTap(side, prompt);
     // Named only after its note has sounded (rule 4) — so the note first.
     if (agencyStage == AgencyStage.observe) _narrateObserveTap(side, prompt);
+    // Decide: tapping and tapping with no drag starts the ghost (card 158).
+    if (agencyStage == AgencyStage.decide) {
+      _rescue.tap(debugRoundElapsed ?? _roundClock.elapsed);
+    }
   }
 
   /// Wrong pops in a row before the existing gentle nudge (Cooper,
@@ -1282,6 +1310,7 @@ class HighLowGameState extends ChangeNotifier {
     if (_dragFeedback == DragFeedback.correct) return;
     final prompt = currentPrompt;
     if (prompt == null) return;
+    dragStarted();
 
     _audio.stopCurrentNote();
     _audio.stopCurrentClip();
@@ -1417,6 +1446,7 @@ class HighLowGameState extends ChangeNotifier {
         skipped: skipped,
         leftSet: leftSet,
         missedDropDistances: List.unmodifiable(_missedDrops),
+        ghostShown: _rescue.shown,
       ),
     );
   }
@@ -1433,6 +1463,7 @@ class HighLowGameState extends ChangeNotifier {
   /// so the accept radius can be set from real releases.
   void missDrop(int side, double distance) {
     if (!canDrop) return;
+    dragStarted();
     _missedDrops.add(distance);
     debugPrint(
       'Missed drop: High vs Low, round ${_currentPromptIndex + 1}, side '
@@ -1690,6 +1721,7 @@ class HighLowGameState extends ChangeNotifier {
     _cancelObserveFlightTimer();
     _stopConsidering();
     _landingNoteTimer?.cancel();
+    _rescue.dispose();
     super.dispose();
   }
 }

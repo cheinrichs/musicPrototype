@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+
+import '../../drag_rescue.dart';
 import '../../../audio/audio_controller.dart';
 import '../../../audio/shared_voice_line.dart';
 import '../../../audio/sfx_type.dart';
@@ -325,6 +327,21 @@ class LoudQuietGameState extends ChangeNotifier {
       _status != GameStatus.completed &&
       _drop != LoudQuietDrop.correct;
 
+  /// Decide's ghosted drag (card 158, see [DragRescue]): which pass shows
+  /// (0 for none), and the side it carries, the correct one on purpose.
+  late final DragRescue _rescue = DragRescue(notifyListeners);
+  int get ghostPass => _rescue.pass;
+  int? get ghostSide => _rescue.pass > 0 ? currentRound?.targetSide : null;
+
+  /// Stands in for the round clock in tests: a Stopwatch doesn't follow the
+  /// test's fake clock.
+  @visibleForTesting
+  Duration? debugRoundElapsed;
+
+  /// The child picked an instrument up: any drag attempt ends the ghost
+  /// and keeps it away for the set.
+  void dragStarted() => _rescue.dragStarted();
+
   /// Whether the round asks about the loud pole — Clef's — or the quiet one,
   /// Piper's.
   bool get asksLoud => currentRound?.asksLoud ?? true;
@@ -383,6 +400,7 @@ class LoudQuietGameState extends ChangeNotifier {
     _correct = 0;
     _records.clear();
     _asksThisSet.clear();
+    _rescue.startSet();
     _startRound();
   }
 
@@ -411,6 +429,7 @@ class LoudQuietGameState extends ChangeNotifier {
     _lastDropSide = null;
     _considering = false;
     _replays = 0;
+    _rescue.startRound();
     _missedDrops.clear();
     _waitedForPlaythrough = true;
     _firstResponseSide = null;
@@ -696,7 +715,8 @@ class LoudQuietGameState extends ChangeNotifier {
       case AgencyStage.explore:
         _armStall();
       case AgencyStage.decide:
-        break;
+        // Tapping and tapping with no drag starts the ghost (card 158).
+        _rescue.tap(debugRoundElapsed ?? _roundClock.elapsed);
     }
     notifyListeners();
   }
@@ -748,6 +768,7 @@ class LoudQuietGameState extends ChangeNotifier {
 
   void missDrop(int side, double distance) {
     if (!canDrop) return;
+    dragStarted();
     _missedDrops.add(distance);
     debugPrint(
       'Missed drop: Loud or Quiet, round ${_index + 1}, side $side, '
@@ -759,6 +780,7 @@ class LoudQuietGameState extends ChangeNotifier {
   void dropInstrument(int side) {
     final round = currentRound;
     if (round == null || !canDrop) return;
+    dragStarted();
     // A drop is the child's: it silences whatever was being said (rule 4).
     _audio.stopCurrentClip();
     _firstResponseSide ??= side;
@@ -1022,6 +1044,7 @@ class LoudQuietGameState extends ChangeNotifier {
         skipped: skipped,
         leftSet: leftSet,
         missedDropDistances: List.unmodifiable(_missedDrops),
+        ghostShown: _rescue.shown,
       ),
     );
   }
@@ -1057,6 +1080,7 @@ class LoudQuietGameState extends ChangeNotifier {
     // A line must not follow the child out of the game.
     _audio.stopCurrentClip();
     _cancelTimers();
+    _rescue.dispose();
     super.dispose();
   }
 

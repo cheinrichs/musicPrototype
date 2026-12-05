@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import '../../drag_rescue.dart';
+
 import '../../../audio/sfx_type.dart';
 import '../../../audio/shared_voice_line.dart';
 import '../../../audio/spoken_line.dart';
@@ -260,6 +262,22 @@ class GroveGameState extends ChangeNotifier {
       _status != GameStatus.notStarted &&
       _status != GameStatus.completed;
 
+  /// Decide's ghosted drag (card 158, see [DragRescue]): which pass shows
+  /// (0 for none), and the candidate it carries, the right one on purpose.
+  late final DragRescue _rescue = DragRescue(notifyListeners);
+  int get ghostPass => _rescue.pass;
+  int? get ghostCandidate =>
+      _rescue.pass > 0 ? currentRound?.answerCandidate : null;
+
+  /// Stands in for the round clock in tests: a Stopwatch doesn't follow the
+  /// test's fake clock.
+  @visibleForTesting
+  Duration? debugRoundElapsed;
+
+  /// The child picked a candidate up: any drag attempt ends the ghost and
+  /// keeps it away for the set.
+  void dragStarted() => _rescue.dragStarted();
+
   /// The adult's instruction (the child doesn't read). ≤ 30 characters.
   String? get captionText {
     if (currentRound == null) return null;
@@ -283,6 +301,7 @@ class GroveGameState extends ChangeNotifier {
     _index = 0;
     _correct = 0;
     _records.clear();
+    _rescue.startSet();
     _startRound();
   }
 
@@ -323,6 +342,7 @@ class GroveGameState extends ChangeNotifier {
     _replays = 0;
     _recorded = false;
     _missedDrops.clear();
+    _rescue.startRound();
     _status = GameStatus.playing;
     notifyListeners();
     unawaited(_prepareAndPlay(token));
@@ -484,6 +504,8 @@ class GroveGameState extends ChangeNotifier {
       return;
     }
     _bounces[2 + side]++;
+    // Tapping and tapping with no drag starts the ghost (card 158).
+    if (canDrop) _rescue.tap(debugRoundElapsed ?? _roundClock.elapsed);
     notifyListeners();
   }
 
@@ -559,6 +581,7 @@ class GroveGameState extends ChangeNotifier {
   void dropCandidate(int side) {
     final round = currentRound;
     if (round == null || !canDrop) return;
+    dragStarted();
     _respond(side);
     if (side == round.answerCandidate) {
       _placed = side;
@@ -573,7 +596,9 @@ class GroveGameState extends ChangeNotifier {
   /// Decide: a drag let go too far from the place to land — nothing is
   /// scored; recorded, as on the other games (card 221).
   void missDrop(double distance) {
-    if (canDrop) _missedDrops.add(distance);
+    if (!canDrop) return;
+    dragStarted();
+    _missedDrops.add(distance);
   }
 
   void _respond(int choice) {
@@ -687,6 +712,7 @@ class GroveGameState extends ChangeNotifier {
         skipped: skipped,
         leftSet: leftSet,
         missedDropDistances: List.unmodifiable(_missedDrops),
+        ghostShown: _rescue.shown,
       ),
     );
   }
@@ -727,6 +753,7 @@ class GroveGameState extends ChangeNotifier {
     }
     _audio.stop();
     _release();
+    _rescue.dispose();
     super.dispose();
   }
 }

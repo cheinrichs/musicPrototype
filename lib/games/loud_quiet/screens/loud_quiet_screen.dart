@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../../drag_rescue.dart';
 import '../../../app/config.dart';
 import '../../../app/router.dart';
 import '../../../app/state/dev_settings_state.dart';
@@ -30,6 +31,7 @@ import '../../high_low/widgets/instrument_look_image.dart';
 import '../../high_low/widgets/speaking_pulse.dart';
 import '../../high_low/models/asker_place.dart';
 import '../models/loud_quiet_layout.dart';
+import '../models/loud_quiet_round.dart';
 import '../state/loud_quiet_game_state.dart';
 import '../widgets/dial_needle.dart';
 
@@ -279,6 +281,8 @@ class _LoudQuietScreenState extends State<LoudQuietScreen> {
         if (round != null)
           for (var side = 0; side < round.sideCount; side++)
             _buildInstrument(layout, side, slotPlatform),
+        if ((isDecide ? _game.ghostSide : null) case final ghost?)
+          if (round != null) _buildGhost(layout, round, ghost, slotPlatform),
         _buildPiper(layout),
         _buildClef(layout),
         // The child's earned way on, in the one place every game puts it
@@ -416,6 +420,41 @@ class _LoudQuietScreenState extends State<LoudQuietScreen> {
     if (_hovering != hovering) setState(() => _hovering = hovering);
   }
 
+  /// Decide's ghosted drag (card 158): a see-through copy of the correct
+  /// instrument carried from its stump to the slot on the same arc as a
+  /// correct drop. Takes no touches: the real one is still the one to drag.
+  Widget _buildGhost(
+    LoudQuietLayout layout,
+    LoudQuietRound round,
+    int side,
+    int slotPlatform,
+  ) {
+    final instrument = round.instrumentOf(side);
+    final box =
+        layout.instrumentSize *
+        LoudQuietLayout.scaleOf(instrument, layout.instrumentCount);
+    return ArcFlight(
+      key: ValueKey('lq-ghost-${_game.ghostPass}'),
+      from: Offset(
+        layout.stumpAnchorX(side),
+        layout.screen.height - layout.groundY - box * instrument.floatFraction,
+      ),
+      to: layout.platform(slotPlatform),
+      size: Size.square(box),
+      toScale: layout.placedSize / box,
+      flying: true,
+      duration: DragRescue.flight,
+      child: IgnorePointer(
+        child: Opacity(
+          opacity: DragRescue.opacity,
+          child: InstrumentLookImage(
+            HighLowInstrument.looksForRound(round.instruments)[side],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildInstrument(LoudQuietLayout layout, int side, int slotPlatform) {
     final round = _game.currentRound!;
     final instrument = round.instrumentOf(side);
@@ -518,6 +557,7 @@ class _LoudQuietScreenState extends State<LoudQuietScreen> {
       button = Draggable<int>(
         data: side,
         dragAnchorStrategy: _grip.anchor,
+        onDragStarted: _game.dragStarted,
         onDragUpdate: (d) =>
             _setHovering(landsOn(_grip.topLeftFor(d.globalPosition)) != null),
         onDragEnd: (d) {

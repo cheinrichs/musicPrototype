@@ -10,11 +10,13 @@ import '../../../app/state/profile_state.dart';
 import '../../../models/agency_stage.dart';
 import '../../../models/game_status.dart';
 import '../../../ui/components/answer_bubble.dart';
+import '../../../ui/components/arc_flight.dart';
 import '../../../ui/components/continue_bar.dart';
 import '../../../ui/components/drifting_notes.dart';
 import '../../../ui/components/game_screen_layout.dart';
 import '../../../ui/components/round_set_end.dart';
 import '../../../ui/theme/theme.dart';
+import '../../drag_rescue.dart';
 import '../../game_levels.dart';
 import '../../../app/state/round_log.dart';
 import '../../game_session.dart';
@@ -224,6 +226,8 @@ class _BrightDarkScreenState extends State<BrightDarkScreen> {
           _buildCreature(layout, name),
         // Placed instruments, back to front, then the portal's.
         if (round != null) ..._buildInstruments(layout, round),
+        if (round != null && _game.ghost != null)
+          _buildGhost(layout, round, _game.ghost!),
         if (_game.showsPiper) _buildPiper(layout),
         if (_game.showsClef) _buildClef(layout),
         if (round != null && _game.agencyStage == AgencyStage.explore)
@@ -340,6 +344,35 @@ class _BrightDarkScreenState extends State<BrightDarkScreen> {
     return [for (final slot in order) _buildInstrument(layout, round, slot)];
   }
 
+  /// Decide's ghosted drag (card 158): a see-through copy of an instrument
+  /// still in the portal, carried to where a right drop would put it, on
+  /// the arc a hand would take. Takes no touches.
+  Widget _buildGhost(
+    BrightDarkLayout layout,
+    BrightDarkRound round,
+    ({int slot, int dest}) ghost,
+  ) {
+    final chord = round.slots[ghost.slot];
+    final from = layout.slotRect(ghost.slot, round.slots.length);
+    final to = layout.placedRect(chord.quality, ghost.dest);
+    final w = from.width * chord.instrument.displaySizeScale;
+    return ArcFlight(
+      key: ValueKey('bd-ghost-${_game.ghostPass}'),
+      from: from.bottomCenter,
+      to: to.bottomCenter,
+      size: Size.square(w),
+      toScale: to.width / from.width,
+      flying: true,
+      duration: DragRescue.flight,
+      child: IgnorePointer(
+        child: Opacity(
+          opacity: DragRescue.opacity,
+          child: InstrumentLookImage(chord.instrument.looks[chord.variant]),
+        ),
+      ),
+    );
+  }
+
   Widget _buildInstrument(
     BrightDarkLayout layout,
     BrightDarkRound round,
@@ -398,6 +431,7 @@ class _BrightDarkScreenState extends State<BrightDarkScreen> {
         // Held by its centre, so the finger IS the instrument's position
         // and the lit garden always agrees with where it lands (card 221).
         dragAnchorStrategy: (_, _, _) => Offset(box / 2, box / 2),
+        onDragStarted: _game.dragStarted,
         onDragUpdate: (d) => _hover(layout, d.globalPosition),
         onDragEnd: (d) {
           final centre = _local(d.offset + Offset(box / 2, box / 2));

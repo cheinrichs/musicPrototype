@@ -13,12 +13,14 @@ import '../../../app/state/profile_state.dart';
 import '../../../models/agency_stage.dart';
 import '../../../models/game_status.dart';
 import '../../../ui/components/answer_bubble.dart';
+import '../../../ui/components/arc_flight.dart';
 import '../../../ui/components/continue_bar.dart';
 import '../../../ui/components/drifting_notes.dart';
 import '../../../ui/components/drop_snap.dart';
 import '../../../ui/components/game_screen_layout.dart';
 import '../../../ui/components/round_set_end.dart';
 import '../../../ui/theme/theme.dart';
+import '../../drag_rescue.dart';
 import '../../game_levels.dart';
 import '../../../app/state/round_log.dart';
 import '../../game_session.dart';
@@ -412,7 +414,36 @@ class _GroveScreenState extends State<GroveScreen> {
           ),
         ),
       for (final side in [0, 1]) _buildCandidate(layout, side),
+      if (_game.ghostCandidate case final ghost?)
+        _buildGhost(layout, round, ghost),
     ];
+  }
+
+  /// Decide's ghosted drag (card 158): a see-through copy of the right
+  /// candidate carried from its stump to the empty place. Takes no touches:
+  /// the real card is still the one to drag.
+  Widget _buildGhost(GroveLayout layout, GroveRound round, int side) {
+    final from = layout.candidateCard(side);
+    final to = layout.answerCard(1);
+    return ArcFlight(
+      key: ValueKey('grove-ghost-${_game.ghostPass}'),
+      from: from.bottomCenter,
+      to: to.bottomCenter,
+      size: from.size,
+      toScale: to.width / from.width,
+      flying: true,
+      duration: DragRescue.flight,
+      child: IgnorePointer(
+        child: Opacity(
+          opacity: DragRescue.opacity,
+          child: _GroveCard(
+            instrument: round.instrument,
+            variant: round.candidateVariant(side),
+            glow: false,
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildCandidate(GroveLayout layout, int side) {
@@ -472,6 +503,7 @@ class _GroveScreenState extends State<GroveScreen> {
               // always agree: a lit slot always accepts (card 221).
               dragAnchorStrategy: (_, _, _) =>
                   Offset(layout.cardWidth / 2, layout.cardHeight / 2),
+              onDragStarted: _game.dragStarted,
               onDragUpdate: (d) {
                 final topLeft =
                     d.globalPosition -

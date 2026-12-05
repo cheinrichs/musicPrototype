@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../../drag_rescue.dart';
 import '../../../app/build_info.dart';
 import '../../../app/config.dart';
 import '../../../app/router.dart';
@@ -801,6 +802,29 @@ class _HighLowScreenState extends State<HighLowScreen> {
         // A0/A1, where nothing is draggable, is a false affordance (see
         // [SceneLayout]'s class doc).
         if (isTrigger) _buildTreeSlot(layout, slotPlatform),
+        // Decide's ghosted drag (card 158): a see-through copy of the
+        // correct instrument carried from its stump to the slot, on the
+        // arc a hand would take. Takes no touches: the real one underneath
+        // is still the thing to drag.
+        if ((isTrigger ? _gameState.ghostSide : null) case final ghost?)
+          ArcFlight(
+            key: ValueKey('ghost-${_gameState.ghostPass}'),
+            from: Offset(
+              layout.stumpAnchorX(ghost),
+              size.height - groundY - feetLifts[ghost],
+            ),
+            to: landing,
+            size: Size.square(charSizes[ghost]),
+            toScale: layout.placedSize / charSizes[ghost],
+            flying: true,
+            duration: DragRescue.flight,
+            child: IgnorePointer(
+              child: Opacity(
+                opacity: DragRescue.opacity,
+                child: InstrumentLookImage(looks[ghost]),
+              ),
+            ),
+          ),
         _buildPiper(
           layout: layout,
           pose: _poseFor(isAsking: piperIsAsking, celebrating: celebrating),
@@ -1264,6 +1288,7 @@ class _HighLowScreenState extends State<HighLowScreen> {
       button = Draggable<int>(
         data: side,
         dragAnchorStrategy: _grip.anchor,
+        onDragStarted: _gameState.dragStarted,
         onDragUpdate: (d) => _setDragHovering(
           landsOn(_grip.topLeftFor(d.globalPosition)) != null,
         ),

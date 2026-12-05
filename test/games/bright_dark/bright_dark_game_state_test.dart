@@ -6,6 +6,7 @@ import 'package:ear_trainer/audio/spoken_line.dart';
 import 'package:ear_trainer/games/bright_dark/audio/bright_dark_audio.dart';
 import 'package:ear_trainer/games/bright_dark/models/bright_dark_round.dart';
 import 'package:ear_trainer/games/bright_dark/state/bright_dark_game_state.dart';
+import 'package:ear_trainer/games/drag_rescue.dart';
 import 'package:ear_trainer/games/high_low/models/high_low_instrument.dart';
 import 'package:ear_trainer/models/agency_stage.dart';
 import 'package:ear_trainer/models/game_status.dart';
@@ -196,6 +197,35 @@ void main() {
       expect(g.records.single.wrongTapCount, 1, reason: 'portal not counted');
       async.elapse(const Duration(seconds: 6));
       expect(g.currentPromptIndex, 1);
+      g.dispose();
+    });
+  });
+
+  test('Decide: tapping and tapping with no drag shows the ghost carrying '
+      'an instrument to its own garden; picking one up ends it (card 158)', () {
+    fakeAsync((async) {
+      final g = _game(_FakeAudio(), AgencyStage.decide)..startGame();
+      _listen(async);
+      g.debugRoundElapsed = const Duration(seconds: 20);
+      for (var i = 0; i < DragRescue.tapsNeeded; i++) {
+        g.tapInstrument(i % g.currentRound!.slots.length);
+        async.elapse(const Duration(milliseconds: 200));
+      }
+      final ghost = g.ghost!;
+      expect(g.ghostPass, 1);
+      final garden = g.currentRound!.slots[ghost.slot].quality;
+      expect(ghost.dest, g.freeIn(garden).last);
+      g.dragStarted();
+      expect(g.ghost, isNull);
+      for (var s = 0; s < g.currentRound!.slots.length; s++) {
+        g.dropInGarden(
+          s,
+          g.currentRound!.slots[s].quality,
+          g.freeIn(g.currentRound!.slots[s].quality).last,
+        );
+      }
+      expect(g.records.single.ghostShown, isTrue);
+      async.elapse(const Duration(seconds: 6));
       g.dispose();
     });
   });

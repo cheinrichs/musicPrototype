@@ -53,6 +53,9 @@ abstract final class TierEvidence {
     if (round.leftSet) return null;
     if (round.skipped) return TierSlot.skipped;
     if (agency == AgencyStage.observe) return null;
+    // The ghost showed the answer: what came after it says nothing about
+    // the ear (card 158).
+    if (round.ghostShown) return null;
     final correct = round.firstResponseCorrect;
     if (correct == null) return null;
     final heard =

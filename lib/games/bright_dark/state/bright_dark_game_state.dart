@@ -4,6 +4,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import '../../drag_rescue.dart';
+
 import '../../../audio/shared_voice_line.dart';
 import '../../../audio/sfx_type.dart';
 import '../../../audio/spoken_line.dart';
@@ -239,6 +241,39 @@ class BrightDarkGameState extends ChangeNotifier {
       _status != GameStatus.notStarted &&
       _status != GameStatus.completed;
 
+  /// Decide's ghosted drag (card 158, see [DragRescue]): which pass shows,
+  /// 0 for none.
+  late final DragRescue _rescue = DragRescue(notifyListeners);
+  int get ghostPass => _rescue.pass;
+
+  /// The instrument the ghost carries, and where to: one still in the
+  /// portal (the asked-for garden's first, if one is left) to the front
+  /// free place in its own garden, where a right drop would send it.
+  ({int slot, int dest})? get ghost {
+    final round = currentRound;
+    if (_rescue.pass == 0 || round == null) return null;
+    final waiting = [
+      for (var s = 0; s < round.slots.length; s++)
+        if (!_placed.containsKey(s)) s,
+    ];
+    if (waiting.isEmpty) return null;
+    final slot = waiting.firstWhere(
+      (s) => round.slots[s].quality == asked,
+      orElse: () => waiting.first,
+    );
+    final free = freeIn(round.slots[slot].quality);
+    return free.isEmpty ? null : (slot: slot, dest: free.last);
+  }
+
+  /// Stands in for the round clock in tests: a Stopwatch doesn't follow the
+  /// test's fake clock.
+  @visibleForTesting
+  Duration? debugRoundElapsed;
+
+  /// The child picked an instrument up: any drag attempt ends the ghost
+  /// and keeps it away for the set.
+  void dragStarted() => _rescue.dragStarted();
+
   /// The adult's instruction (the child doesn't read). ≤ 30 characters.
   String? get captionText {
     if (currentRound == null) return null;
@@ -287,6 +322,7 @@ class BrightDarkGameState extends ChangeNotifier {
     _index = 0;
     _correct = 0;
     _records.clear();
+    _rescue.startSet();
     _startRound();
   }
 
@@ -306,6 +342,7 @@ class BrightDarkGameState extends ChangeNotifier {
     _tapSequence.clear();
     _placed.clear();
     _landed.clear();
+    _rescue.startRound();
     _burstSlot = null;
     _wiggles.fillRange(0, 6, 0);
     _wrongStreak = 0;
@@ -480,6 +517,8 @@ class BrightDarkGameState extends ChangeNotifier {
       _tapSequence.add(slot);
     }
     if (agencyStage == AgencyStage.explore) _armStall();
+    // Tapping and tapping with no drag starts the ghost (card 158).
+    if (canDrag) _rescue.tap(debugRoundElapsed ?? _roundClock.elapsed);
     unawaited(_sound(slot));
     notifyListeners();
   }
@@ -549,6 +588,7 @@ class BrightDarkGameState extends ChangeNotifier {
   void dropInGarden(int slot, ChordQuality garden, int nearest) {
     final round = currentRound;
     if (round == null || !canDrag || _placed.containsKey(slot)) return;
+    dragStarted();
     _audio.stopSpeaking();
     final right = round.slots[slot].quality == garden;
     _respond(correct: right);
@@ -569,6 +609,7 @@ class BrightDarkGameState extends ChangeNotifier {
   /// home silently: nothing scored, nothing said (card 232).
   void dropInPortal(int slot) {
     if (!canDrag) return;
+    dragStarted();
     _returns++;
     notifyListeners();
   }
@@ -678,6 +719,7 @@ class BrightDarkGameState extends ChangeNotifier {
         observeTapSequence: List.unmodifiable(_tapSequence),
         skipped: skipped,
         leftSet: leftSet,
+        ghostShown: _rescue.shown,
       ),
     );
   }
@@ -727,6 +769,7 @@ class BrightDarkGameState extends ChangeNotifier {
     _audio.stop();
     _audio.stopSpeaking();
     _release();
+    _rescue.dispose();
     super.dispose();
   }
 }

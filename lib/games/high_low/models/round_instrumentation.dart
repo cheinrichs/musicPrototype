@@ -99,6 +99,14 @@ class RoundInstrumentation {
   /// a round that drags is a signal that a game is going badly.
   final int? durationMs;
 
+  /// Whether Decide's ghosted drag was shown this round (Trello card 158,
+  /// see `DragRescue`): the child kept tapping and never tried a drag. It
+  /// gives the answer away on purpose, so the round is no tier evidence
+  /// either way; needing it is the signal (Cooper: "if they had to get the
+  /// translucent hand prompt then that marks them as not ready to
+  /// progress"), and three in a row move agency down (card 199).
+  final bool ghostShown;
+
   const RoundInstrumentation({
     required this.promptNumber,
     required this.waitedForPlaythrough,
@@ -113,5 +121,6 @@ class RoundInstrumentation {
     this.leftSet = false,
     this.missedDropDistances = const [],
     this.durationMs,
+    this.ghostShown = false,
   });
 }

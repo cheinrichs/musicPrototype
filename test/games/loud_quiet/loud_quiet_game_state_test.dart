@@ -7,6 +7,7 @@ import 'package:ear_trainer/audio/audio_controller.dart';
 import 'package:ear_trainer/audio/sfx_type.dart';
 import 'package:ear_trainer/audio/spoken_line.dart';
 import 'package:ear_trainer/audio/strike_figure.dart';
+import 'package:ear_trainer/games/drag_rescue.dart';
 import 'package:ear_trainer/games/high_low/models/high_low_instrument.dart';
 import 'package:ear_trainer/games/loud_quiet/models/loud_quiet_round.dart';
 import 'package:ear_trainer/games/loud_quiet/state/loud_quiet_game_state.dart';
@@ -589,6 +590,26 @@ void main() {
       }
       expect(game.status, GameStatus.awaitingInput);
       expect(game.records, isEmpty);
+      game.dispose();
+    });
+
+    testWidgets('Decide: tapping and tapping with no drag shows the ghost of '
+        'the correct instrument; picking one up ends it (card 158)', (
+      tester,
+    ) async {
+      final audio = _RecordingAudio();
+      final game = _game(audio, stage: AgencyStage.decide)..startGame();
+      await _playThrough(tester);
+      game.debugRoundElapsed = const Duration(seconds: 20);
+      for (var i = 0; i < DragRescue.tapsNeeded; i++) {
+        game.tapInstrument(i % 2);
+      }
+      expect(game.ghostPass, 1);
+      expect(game.ghostSide, game.currentRound!.targetSide);
+      game.dragStarted();
+      expect(game.ghostSide, isNull);
+      game.dropInstrument(game.currentRound!.targetSide);
+      expect(game.records.single.ghostShown, isTrue);
       game.dispose();
     });
 

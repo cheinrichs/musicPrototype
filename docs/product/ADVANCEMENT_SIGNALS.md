@@ -119,6 +119,28 @@ reached the arrow well at Observe, then closed the game on the third round.
   past the screen. It does not feed agency advancement; advancement only runs on a
   completed set.
 
+### 4b. Needing the ghosted drag at Decide
+
+**Logged since 2026-12-05** (Trello card 158): `RoundInstrumentation.ghostShown`,
+and `ghost` in the exported play log. At Decide, a child who taps an instrument
+eight times in a round without trying a drag, at least ten seconds in, sees a
+see-through copy of the correct instrument carried to its place, twice, then
+never again that round. Any drag attempt (right, wrong, or let go short) stops it
+and keeps it away for the rest of the set. Built once (`lib/games/drag_rescue.dart`)
+and used by all four rebuilt games.
+
+It means the child probably thinks this is still the tapping game. It gives the
+answer away on purpose (Cooper: needing the prompt is what marks a child not ready
+to progress), so:
+
+- **Tier:** a ghosted round is no evidence either way (`TierEvidence.slotFor`).
+- **Agency:** three ghosted Decide rounds in a row move the child down to Explore
+  (`AgencyAdvancement`, card 199's "demote on the ghost-prompt signal").
+
+⚠️ The threshold is a gate. An eager trigger would manufacture this signal in a
+child who was only thinking, so it leans late: eight taps, a ten-second floor, and
+stillness never fires it. Both numbers are starting values, to be set from the log.
+
 ### 5. Exposure counts
 
 Weak as evidence of learning — they say nothing about comprehension. But fine as a
@@ -212,7 +234,8 @@ profile once a session completes.
 - **Decide demotion**: many failed drags in a row (motor difficulty), or several
   rounds answered before either note finished playing (no evidence existed — the
   same signal the invalid-round rule above already computes, reused here as a
-  demotion pattern rather than invented separately).
+  demotion pattern rather than invented separately). Since card 158, also three ghosted
+  rounds in a row (signal 4b).
 - **Promotion is a share of the set, in any order (Trello card 213):** 60% of the
   set's rounds must qualify (never fewer than two) — 2 of an Observe set's 3, 3 of
   an Explore set's 4. It was "3 consecutive" until sets became 3/4/5 by agency, which

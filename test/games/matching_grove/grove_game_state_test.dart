@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:ear_trainer/audio/sfx_type.dart';
 import 'package:ear_trainer/audio/shared_voice_line.dart';
 import 'package:ear_trainer/audio/spoken_line.dart';
+import 'package:ear_trainer/games/drag_rescue.dart';
 import 'package:ear_trainer/games/high_low/models/high_low_instrument.dart';
 import 'package:ear_trainer/games/matching_grove/audio/grove_audio.dart';
 import 'package:ear_trainer/games/matching_grove/state/grove_game_state.dart';
@@ -239,6 +240,28 @@ void main() {
     expect(audio.sfx, [SfxType.correct]);
     await tester.pump(GroveGameState.matchedHold);
     expect(game.currentPromptIndex, 1);
+    await tester.pump(_comparison);
+    game.dispose();
+  });
+
+  testWidgets('Decide: tapping and tapping with no drag shows the ghost of '
+      'the right candidate; picking one up ends it (card 158)', (tester) async {
+    final game = _game(_FakeGrove(), stage: AgencyStage.decide)..startGame();
+    await tester.pump(_comparison);
+    game.debugRoundElapsed = const Duration(seconds: 20);
+    for (var i = 0; i < DragRescue.tapsNeeded; i++) {
+      game.tapCandidate(i % 2);
+    }
+    final answer = game.currentRound!.answerCandidate;
+    expect(game.ghostPass, 1);
+    expect(game.ghostCandidate, answer);
+    game.dragStarted();
+    expect(game.ghostCandidate, isNull);
+    game.dropCandidate(answer);
+    expect(game.records.single.ghostShown, isTrue);
+    await tester.pump(GroveGameState.answerFlight);
+    await tester.pump(GroveGameState.flipTime + GroveGameState.flipStagger);
+    await tester.pump(GroveGameState.matchedHold);
     await tester.pump(_comparison);
     game.dispose();
   });
