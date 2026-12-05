@@ -12,7 +12,12 @@ jobs:
     # runner needed (unlike SongStone/Unity, Flutter has no Editor/license
     # dependency). Free on public repos, billed at the macOS minute rate on
     # private ones — see DEPLOYMENT.md.
-    runs-on: macos-latest
+    #
+    # The Xcode 27 image (Trello card 230): Apple requires the iOS 27 SDK
+    # for uploads from April 2027, and warned on every upload until then.
+    # macos-latest still defaults to Xcode 26.6; this label is GitHub's GA
+    # Xcode 27 image (runner-images issue 15397).
+    runs-on: xcode-27
     steps:
       - name: Checkout
         uses: actions/checkout@v4.2.2
