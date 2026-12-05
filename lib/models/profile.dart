@@ -25,7 +25,11 @@ enum AgeBand {
 /// one who climbed.
 enum AgencySource {
   parent,
-  play;
+  play,
+
+  /// Everyone's starting agency, Decide (card 238): the default, not a
+  /// parent's placement and not something play showed.
+  start;
 
   static AgencySource? byName(String? name) {
     for (final s in values) {
@@ -67,6 +71,11 @@ class Profile {
   /// Where [agencyOverride] came from.
   final AgencySource? agencySource;
 
+  /// The parent's answer to the setup quiz's drag question (card 202).
+  /// Kept, but no longer where play starts: everyone starts at Decide and
+  /// demotion finds a misplaced child (card 238).
+  final AgencyStage? setupAgency;
+
   /// The child's level in each game, by game id ('high_low', 'loud_quiet'):
   /// an index into that game's own ladder (see `GameLevels`). Missing means
   /// level 0 — so a profile saved before levels existed loads unchanged, at
@@ -83,6 +92,7 @@ class Profile {
     this.ageBand,
     this.agencyOverride,
     this.agencySource,
+    this.setupAgency,
     this.levels = const {},
   });
 
@@ -124,6 +134,7 @@ class Profile {
     agencySource: clearAgencyOverride
         ? null
         : (agencySource ?? this.agencySource),
+    setupAgency: setupAgency,
     levels: levels ?? this.levels,
   );
 
@@ -135,6 +146,7 @@ class Profile {
     'ageBand': ageBand?.name,
     'agencyOverride': agencyOverride?.name,
     'agencySource': agencySource?.name,
+    'setupAgency': setupAgency?.name,
     'levels': levels,
   };
 
@@ -148,6 +160,7 @@ class Profile {
     ageBand: AgeBand.byName(json['ageBand'] as String?),
     agencyOverride: _agencyStageByName(json['agencyOverride'] as String?),
     agencySource: AgencySource.byName(json['agencySource'] as String?),
+    setupAgency: _agencyStageByName(json['setupAgency'] as String?),
     levels: _levelsFrom(json['levels']),
   );
 

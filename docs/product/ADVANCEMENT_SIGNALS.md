@@ -134,8 +134,8 @@ answer away on purpose (Cooper: needing the prompt is what marks a child not rea
 to progress), so:
 
 - **Tier:** a ghosted round is no evidence either way (`TierEvidence.slotFor`).
-- **Agency:** three ghosted Decide rounds in a row move the child down to Explore
-  (`AgencyAdvancement`, card 199's "demote on the ghost-prompt signal").
+- **Agency:** a ghosted round is a *disengaged* round (see "Starting everyone at
+  Decide" below), so a run of them moves the child down to Explore.
 
 ⚠️ The threshold is a gate. An eager trigger would manufacture this signal in a
 child who was only thinking, so it leans late: eight taps, a ten-second floor, and
@@ -234,8 +234,8 @@ profile once a session completes.
 - **Decide demotion**: many failed drags in a row (motor difficulty), or several
   rounds answered before either note finished playing (no evidence existed — the
   same signal the invalid-round rule above already computes, reused here as a
-  demotion pattern rather than invented separately). Since card 158, also three ghosted
-  rounds in a row (signal 4b).
+  demotion pattern rather than invented separately). Since card 238, also a run of
+  disengaged rounds across sets (below).
 - **Promotion is a share of the set, in any order (Trello card 213):** 60% of the
   set's rounds must qualify (never fewer than two) — 2 of an Observe set's 3, 3 of
   an Explore set's 4. It was "3 consecutive" until sets became 3/4/5 by agency, which
@@ -267,6 +267,30 @@ profile once a session completes.
   actual measured response time — no per-response timestamp exists yet.
 
 ---
+
+## Starting everyone at Decide — built (Trello card 238, 2026-12-05)
+
+Cooper: everyone starts at A2, A0 and A1 are shown as instructional rounds, and a child
+who can't do A2 is demoted to find their level. The setup quiz and age question stay;
+the drag answer is kept (`Profile.setupAgency`) but no longer sets agency
+(`AgencySource.start`).
+
+A child who can't do Decide produces **silence, not mistakes**, so demotion reads
+engagement, never correctness (`lib/games/engagement.dart`). Each Decide round is:
+
+- **engaged**: a drop landed on a target, right or wrong;
+- **disengaged**: the ghosted drag was needed (4b), or two or more drags were let go
+  short with none landing, or no drag was tried in 45 seconds;
+- **unknown**: anything else, including a round left or skipped a few seconds in.
+
+**Leaving is never the signal on its own.** A round is judged by what happened in it,
+however it ended, and left and skipped rounds are read too (`GameSession.recordLeftSet`),
+because a stuck child's sets never finish.
+
+The child's classified rounds are kept across sets (`ChildTierRecord.engagement`, the last
+10, cleared when agency changes). **Fast early, slower later:** until 6 engaged rounds at
+the current agency, 2 disengaged in a row demote; after that, 3. Demotion is silent.
+All numbers are starting values for the play log to set.
 
 ## Weaker options
 

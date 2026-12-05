@@ -12,8 +12,8 @@ import 'dart:async';
 ///
 /// ⚠️ THE THRESHOLD IS A GATE, NOT A CONVENIENCE. Needing the ghost is
 /// recorded ([RoundInstrumentation.ghostShown]) and counts against the
-/// child (three ghosted rounds in a row move agency down, see
-/// `AgencyAdvancement`). An eager trigger would manufacture that signal in
+/// child (a ghosted round is a disengaged one, which can move agency down,
+/// see `Engagement`). An eager trigger would manufacture that signal in
 /// a child who was only thinking, so every choice here leans late:
 ///
 /// - BEHAVIOUR triggers it: [tapsNeeded] taps this round with no drag.

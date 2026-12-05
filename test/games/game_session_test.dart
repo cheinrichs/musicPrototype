@@ -153,6 +153,42 @@ void main() {
     expect(davis.levelOf('loud_quiet'), 1);
   });
 
+  testWidgets('card 238: a Decide child who leaves two sets after long '
+      'silent rounds moves down to Explore; a set left quickly does not', (
+    tester,
+  ) async {
+    final profiles = ProfileState();
+    await tester.runAsync(() async {
+      await profiles.load();
+      final davis = await profiles.addProfile('Davis');
+      profiles.selectProfile(davis);
+      await profiles.setAgencyOverride(davis, AgencyStage.decide);
+    });
+    SetReport left(int ms) => SetReport(
+      gameType: 'high_low',
+      agency: AgencyStage.decide,
+      rounds: [
+        RoundInstrumentation(
+          promptNumber: 1,
+          waitedForPlaythrough: true,
+          firstResponseCorrect: null,
+          listenAgainCount: 0,
+          durationMs: ms,
+          leftSet: true,
+        ),
+      ],
+      correctCount: 0,
+    );
+    late BuildContext context;
+    await _withContext(tester, profiles, (c) => context = c);
+    GameSession.recordLeftSet(context, left(2000));
+    GameSession.recordLeftSet(context, left(2000));
+    expect(profiles.activeProfile!.agencyOverride, AgencyStage.decide);
+    GameSession.recordLeftSet(context, left(60000));
+    GameSession.recordLeftSet(context, left(60000));
+    expect(profiles.activeProfile!.agencyOverride, AgencyStage.explore);
+  });
+
   testWidgets('a finished set moves the CHILD\'s agency, whichever game it '
       'was — Loud or Quiet now advances as High vs Low does', (tester) async {
     final profiles = ProfileState();

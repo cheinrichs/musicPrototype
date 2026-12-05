@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ear_trainer/audio/strike_figure.dart';
 import 'package:ear_trainer/games/drag_rescue.dart';
 import 'package:ear_trainer/games/high_low/models/round_instrumentation.dart';
-import 'package:ear_trainer/games/high_low/services/agency_advancement.dart';
+import 'package:ear_trainer/games/engagement.dart';
 import 'package:ear_trainer/games/high_low/state/high_low_game_state.dart';
 import 'package:ear_trainer/games/tier_progression.dart';
 import 'package:ear_trainer/models/agency_stage.dart';
@@ -80,12 +80,11 @@ void main() {
       expect(TierEvidence.slotFor(ghosted, AgencyStage.decide), isNull);
     });
 
-    test('three in a row move agency down from Decide', () {
-      final e = AgencyAdvancement.evaluate(
-        current: AgencyStage.decide,
-        instrumentation: const [ghosted, ghosted, ghosted],
+    test('it is a disengaged round (card 238)', () {
+      expect(
+        Engagement.classify(ghosted, AgencyStage.decide),
+        RoundEngagement.disengaged,
       );
-      expect(e.change, AgencyChange.demote);
     });
   });
 

@@ -56,10 +56,12 @@ void main() {
       expect(davis.name, 'Davis');
       expect(davis.avatar, 6);
       expect(davis.ageBand, AgeBand.fourFive);
-      expect(davis.agencyOverride, AgencyStage.explore);
+      // Everyone starts at Decide (card 238); the answer is kept.
+      expect(davis.setupAgency, AgencyStage.explore);
+      expect(davis.agencyOverride, AgencyStage.decide);
       expect(
         davis.agencySource,
-        AgencySource.parent,
+        AgencySource.start,
         reason: 'a placed child is told apart from one who climbed',
       );
 

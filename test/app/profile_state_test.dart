@@ -154,12 +154,14 @@ void main() {
       ageBand: AgeBand.fourFive,
     );
 
-    test("a new child is the PARENT's placement, recorded as such", () async {
+    test('a new child starts at Decide whatever the parent answered; the '
+        'answer is kept (card 238)', () async {
       final state = ProfileState();
       await state.load();
       final child = (await state.addChild(answers))!;
-      expect(child.agencyOverride, AgencyStage.explore);
-      expect(child.agencySource, AgencySource.parent);
+      expect(child.agencyOverride, AgencyStage.decide);
+      expect(child.agencySource, AgencySource.start);
+      expect(child.setupAgency, AgencyStage.explore);
       expect(state.childProfiles, [child]);
     });
 
@@ -167,9 +169,9 @@ void main() {
       final state = ProfileState();
       await state.load();
       final child = (await state.addChild(answers))!;
-      await state.setAgencyOverride(child, AgencyStage.decide);
+      await state.setAgencyOverride(child, AgencyStage.explore);
       final moved = state.childProfiles.single;
-      expect(moved.agencyOverride, AgencyStage.decide);
+      expect(moved.agencyOverride, AgencyStage.explore);
       expect(moved.agencySource, AgencySource.play);
     });
 

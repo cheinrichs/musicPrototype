@@ -167,13 +167,6 @@ class AgencyAdvancement {
         'wrong answer',
       );
     }
-    if (recent.every((r) => r.ghostShown)) {
-      return AgencyEvaluation(
-        AgencyChange.demote,
-        '$roundsRequired consecutive Decide rounds needed the ghosted drag '
-        '— the child kept tapping and never tried to drag (cards 158, 199)',
-      );
-    }
     if (recent.every((r) => r.notesHeardBeforeFirstResponse == false)) {
       return AgencyEvaluation(
         AgencyChange.demote,

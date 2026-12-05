@@ -200,6 +200,11 @@ class _BrightDarkScreenState extends State<BrightDarkScreen> {
           _game.leaveSet();
           if (_game.status != GameStatus.completed) {
             RoundLogging.logSet(context, _setReport, source: _logSource);
+            // Card 238: its rounds still tell whether the child can do
+            // Decide. Never Cooper's picker play-tests.
+            if (_logSource != RoundSource.picker) {
+              GameSession.recordLeftSet(context, _setReport);
+            }
           }
           final onLeave = widget.entry?.onLeave;
           if (onLeave != null) return onLeave();

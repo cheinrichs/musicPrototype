@@ -135,8 +135,11 @@ class ProfileState extends ChangeNotifier {
   /// Adds a child from the setup quiz's answers (card 202) and returns it,
   /// or null at the cap. Called ONLY when the quiz completes: the quiz holds
   /// its answers in memory, so backing out of it at any question leaves no
-  /// half-made profile behind (Cooper, 2026-11-15). The agency is the
-  /// PARENT's placement, recorded as such.
+  /// half-made profile behind (Cooper, 2026-11-15).
+  ///
+  /// Every child starts at Decide (card 238, Cooper 2026-12-05): each
+  /// game's intro rounds show Observe and Explore, and demotion finds a
+  /// child Decide is beyond. The parent's drag answer is kept, not used.
   Future<Profile?> addChild(SetupAnswers answers) async {
     if (!canAddChild) return null;
     final profile = Profile(
@@ -144,8 +147,9 @@ class ProfileState extends ChangeNotifier {
       name: answers.name,
       avatar: answers.avatar,
       ageBand: answers.ageBand,
-      agencyOverride: answers.agency,
-      agencySource: AgencySource.parent,
+      agencyOverride: AgencyStage.decide,
+      agencySource: AgencySource.start,
+      setupAgency: answers.agency,
     );
     _profiles = [..._profiles, profile];
     notifyListeners();

@@ -104,7 +104,8 @@ class RoundInstrumentation {
   /// gives the answer away on purpose, so the round is no tier evidence
   /// either way; needing it is the signal (Cooper: "if they had to get the
   /// translucent hand prompt then that marks them as not ready to
-  /// progress"), and three in a row move agency down (card 199).
+  /// progress"), and it is a disengaged round for card 238's demotion
+  /// (see `Engagement`).
   final bool ghostShown;
 
   const RoundInstrumentation({

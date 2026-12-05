@@ -238,11 +238,29 @@ abstract final class GameSession {
       current: current,
       instrumentation: report.rounds,
     );
-    final next = switch (evaluation.change) {
+    var next = switch (evaluation.change) {
       AgencyChange.advance => current.next,
       AgencyChange.demote => current.previous,
       AgencyChange.hold => null,
     };
+    final tiers = _read<TierProgressState>(context);
+    // Card 238: across sets, a run of rounds without the gesture moves a
+    // Decide child down — silently.
+    if (next == null &&
+        tiers != null &&
+        tiers.recordEngagement(
+          profile.id,
+          agency: report.agency,
+          rounds: report.rounds,
+        ) &&
+        current == AgencyStage.decide) {
+      next = current.previous;
+      debugPrint(
+        'Agency demote (${report.gameType}): ${profile.name} '
+        '${current.label} -> ${next!.label} (recent Decide rounds had no '
+        'drag attempt, card 238)',
+      );
+    }
     if (next != null) {
       debugPrint(
         'Agency ${evaluation.change.name} (${report.gameType}): '
@@ -252,7 +270,6 @@ abstract final class GameSession {
       profiles.setAgencyOverride(profile, next);
     }
 
-    final tiers = _read<TierProgressState>(context);
     if (tiers != null) {
       for (final part in parts ?? [report]) {
         tiers.recordRounds(
@@ -310,6 +327,34 @@ abstract final class GameSession {
       }
     }
     return evaluation;
+  }
+
+  /// A set the child LEFT with the X (or a stone left mid-game): nothing is
+  /// counted and no tier moves, but its rounds still go to the engagement
+  /// record (card 238) — a stuck child's sets are exactly the ones that
+  /// never finish. Leaving itself is not the signal; what happened in the
+  /// rounds is (see `Engagement`).
+  static void recordLeftSet(BuildContext context, SetReport report) {
+    final profiles = _read<ProfileState>(context);
+    final profile = profiles?.activeProfile;
+    final tiers = _read<TierProgressState>(context);
+    if (profiles == null || profile == null || tiers == null) return;
+    final current = profile.agencyOverride ?? AgencyStage.observe;
+    if (current != AgencyStage.decide) return;
+    final demote = tiers.recordEngagement(
+      profile.id,
+      agency: report.agency,
+      rounds: report.rounds,
+    );
+    if (!demote) return;
+    final next = AgencyStage.explore;
+    debugPrint(
+      'Agency demote (${report.gameType}, left): ${profile.name} '
+      '${current.label} -> ${next.label} (recent Decide rounds had no drag '
+      'attempt, card 238)',
+    );
+    profiles.setAgencyOverride(profile, next);
+    tiers.agencyChangedOutsideSet(profile.id);
   }
 }
 

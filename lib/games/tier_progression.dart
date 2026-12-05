@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/agency_stage.dart';
+import 'engagement.dart';
 import 'high_low/models/round_instrumentation.dart';
 
 /// One round's worth of TIER evidence (Cooper, 2026-11-22: "mirroring the
@@ -138,13 +139,29 @@ class ChildTierRecord {
   /// this child not moving" is answered from data.
   final List<String> log;
 
+  /// The child's latest classified rounds at their current agency, oldest
+  /// first, unknowns left out (card 238, see `Engagement`). Cleared when
+  /// agency changes.
+  final List<RoundEngagement> engagement;
+
+  /// Engaged rounds since agency last changed: the probation count.
+  int engagedSinceAgencyChange;
+
   ChildTierRecord({
     Map<String, GameTierRecord>? games,
     this.setsSinceAgencyChange = 1 << 20,
     this.agencyRose = false,
     List<String>? log,
+    List<RoundEngagement>? engagement,
+    this.engagedSinceAgencyChange = 0,
   }) : games = games ?? {},
-       log = log ?? [];
+       log = log ?? [],
+       engagement = engagement ?? [];
+
+  void clearEngagement() {
+    engagement.clear();
+    engagedSinceAgencyChange = 0;
+  }
 
   static const int logLength = 30;
 
@@ -160,6 +177,8 @@ class ChildTierRecord {
     'setsSinceAgencyChange': setsSinceAgencyChange,
     'agencyRose': agencyRose,
     'log': log,
+    'engagement': [for (final e in engagement) e.name],
+    'engaged': engagedSinceAgencyChange,
   };
 
   factory ChildTierRecord.fromJson(Map<String, dynamic> j) => ChildTierRecord(
@@ -172,6 +191,11 @@ class ChildTierRecord {
     setsSinceAgencyChange: j['setsSinceAgencyChange'] as int? ?? 1 << 20,
     agencyRose: j['agencyRose'] as bool? ?? false,
     log: [for (final l in (j['log'] as List? ?? const [])) l as String],
+    engagement: [
+      for (final e in (j['engagement'] as List? ?? const []))
+        if (RoundEngagement.values.asNameMap()[e] case final v?) v,
+    ],
+    engagedSinceAgencyChange: j['engaged'] as int? ?? 0,
   );
 }
 
@@ -236,6 +260,41 @@ class TierProgressState extends ChangeNotifier {
     _changed();
   }
 
+  /// Adds [rounds]' engagement (played at [agency]) to the child's record
+  /// and says whether it now calls for a demotion (card 238). Any set,
+  /// however it ended — see `Engagement` for why.
+  bool recordEngagement(
+    String profileId, {
+    required AgencyStage agency,
+    required List<RoundInstrumentation> rounds,
+  }) {
+    final record = recordOf(profileId);
+    for (final r in rounds) {
+      final e = Engagement.classify(r, agency);
+      if (e == RoundEngagement.unknown) continue;
+      record.engagement.add(e);
+      if (e == RoundEngagement.engaged) record.engagedSinceAgencyChange++;
+    }
+    while (record.engagement.length > Engagement.window) {
+      record.engagement.removeAt(0);
+    }
+    _changed();
+    return Engagement.shouldDemote(
+      record.engagement,
+      record.engagedSinceAgencyChange,
+    );
+  }
+
+  /// Agency moved outside a finished set (a left set's demotion, card
+  /// 238): the same lockout and fresh engagement as a change in one.
+  void agencyChangedOutsideSet(String profileId) {
+    recordOf(profileId)
+      ..setsSinceAgencyChange = 0
+      ..agencyRose = false
+      ..clearEngagement();
+    _changed();
+  }
+
   /// A set finished: [agencyChanged] says whether it moved the child's
   /// agency, for the lockout.
   void finishSet(
@@ -247,7 +306,10 @@ class TierProgressState extends ChangeNotifier {
     record.setsSinceAgencyChange = agencyChanged
         ? 0
         : record.setsSinceAgencyChange + 1;
-    if (agencyChanged) record.agencyRose = agencyRose;
+    if (agencyChanged) {
+      record.agencyRose = agencyRose;
+      record.clearEngagement();
+    }
     _changed();
   }
 
