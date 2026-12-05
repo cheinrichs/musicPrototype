@@ -221,4 +221,50 @@ void tierAdvancementTests() {
       expect(three('rrwwwwwwww'), TierChange.demote);
     });
   });
+
+  group('easier sounds for the first set after agency rises (card 169)', () {
+    test('the first set after a rise plays the easiest tier', () {
+      expect(
+        TierAdvancement.easedLevel(
+          level: 3,
+          setsSinceAgencyChange: 0,
+          agencyRose: true,
+        ),
+        0,
+      );
+    });
+
+    test('the next set restores the child\'s own level', () {
+      expect(
+        TierAdvancement.easedLevel(
+          level: 3,
+          setsSinceAgencyChange: 1,
+          agencyRose: true,
+        ),
+        3,
+      );
+    });
+
+    test('a fall in agency eases nothing', () {
+      expect(
+        TierAdvancement.easedLevel(
+          level: 3,
+          setsSinceAgencyChange: 0,
+          agencyRose: false,
+        ),
+        3,
+      );
+    });
+
+    test('the state remembers whether the change was a rise', () {
+      SharedPreferences.setMockInitialValues({});
+      final tiers = TierProgressState();
+      tiers.finishSet('p', agencyChanged: true, agencyRose: true);
+      expect(tiers.recordOf('p').agencyRose, isTrue);
+      expect(tiers.recordOf('p').setsSinceAgencyChange, 0);
+      tiers.finishSet('p', agencyChanged: false);
+      expect(tiers.recordOf('p').agencyRose, isTrue);
+      expect(tiers.recordOf('p').setsSinceAgencyChange, 1);
+    });
+  });
 }

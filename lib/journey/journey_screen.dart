@@ -383,7 +383,8 @@ class _JourneyScreenState extends State<JourneyScreen> {
   }
 
   int? _levelFor(StonePart part) {
-    final level = _profiles()?.activeProfile?.levelOf(part.gameId);
+    // Eased for the first stone after an agency rise (card 169).
+    final level = GameSession.levelToPlay(context, part.gameId);
     final agency = part.agency;
     if (level == null || agency == null) return level;
     return math.min(level, GameLevels.playableCeiling(part.gameId, agency));

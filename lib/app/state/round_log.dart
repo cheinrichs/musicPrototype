@@ -28,7 +28,15 @@ class RoundLogEntry {
   final bool dev;
   final String game;
   final AgencyStage agency;
+
+  /// The level the round was PLAYED at.
   final int? level;
+
+  /// The child's own level in the game when it was played. Below it
+  /// ([eased]) means the set was deliberately made easier (an agency rise,
+  /// card 169, or an intro round), not that the child slipped back: the
+  /// log must tell those apart.
+  final int? childLevel;
   final RoundSource source;
   final RoundOutcome outcome;
   final int promptNumber;
@@ -47,6 +55,7 @@ class RoundLogEntry {
     required this.game,
     required this.agency,
     required this.level,
+    this.childLevel,
     required this.source,
     required this.outcome,
     required this.promptNumber,
@@ -67,6 +76,7 @@ class RoundLogEntry {
     required String game,
     required AgencyStage agency,
     required int? level,
+    int? childLevel,
     required RoundSource source,
   }) => RoundLogEntry(
     at: at,
@@ -75,6 +85,7 @@ class RoundLogEntry {
     game: game,
     agency: agency,
     level: level,
+    childLevel: childLevel,
     source: source,
     outcome: r.leftSet
         ? RoundOutcome.left
@@ -91,6 +102,8 @@ class RoundLogEntry {
     durationMs: r.durationMs,
   );
 
+  bool get eased => level != null && childLevel != null && level! < childLevel!;
+
   Map<String, Object?> toJson() => {
     'at': at.toIso8601String(),
     'profile': profileId,
@@ -98,6 +111,8 @@ class RoundLogEntry {
     'game': game,
     'agency': agency.name,
     'level': level,
+    'childLevel': childLevel,
+    'eased': eased,
     'source': source.name,
     'outcome': outcome.name,
     'round': promptNumber,
@@ -119,6 +134,7 @@ class RoundLogEntry {
         game: j['game'] as String,
         agency: AgencyStage.values.byName(j['agency'] as String),
         level: j['level'] as int?,
+        childLevel: j['childLevel'] as int?,
         source: RoundSource.values.byName(j['source'] as String),
         outcome: RoundOutcome.values.byName(j['outcome'] as String),
         promptNumber: j['round'] as int? ?? 0,

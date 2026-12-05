@@ -127,6 +127,10 @@ class ChildTierRecord {
   /// first changes.
   int setsSinceAgencyChange;
 
+  /// Whether that change was a rise. The first set after a rise plays at
+  /// an eased level (card 169, see [TierAdvancement.easedLevel]).
+  bool agencyRose;
+
   /// The latest decisions and their reasons, newest last — so "why is
   /// this child not moving" is answered from data.
   final List<String> log;
@@ -134,6 +138,7 @@ class ChildTierRecord {
   ChildTierRecord({
     Map<String, GameTierRecord>? games,
     this.setsSinceAgencyChange = 1 << 20,
+    this.agencyRose = false,
     List<String>? log,
   }) : games = games ?? {},
        log = log ?? [];
@@ -150,6 +155,7 @@ class ChildTierRecord {
   Map<String, dynamic> toJson() => {
     'games': {for (final e in games.entries) e.key: e.value.toJson()},
     'setsSinceAgencyChange': setsSinceAgencyChange,
+    'agencyRose': agencyRose,
     'log': log,
   };
 
@@ -161,6 +167,7 @@ class ChildTierRecord {
         ),
     },
     setsSinceAgencyChange: j['setsSinceAgencyChange'] as int? ?? 1 << 20,
+    agencyRose: j['agencyRose'] as bool? ?? false,
     log: [for (final l in (j['log'] as List? ?? const [])) l as String],
   );
 }
@@ -228,11 +235,16 @@ class TierProgressState extends ChangeNotifier {
 
   /// A set finished: [agencyChanged] says whether it moved the child's
   /// agency, for the lockout.
-  void finishSet(String profileId, {required bool agencyChanged}) {
+  void finishSet(
+    String profileId, {
+    required bool agencyChanged,
+    bool agencyRose = false,
+  }) {
     final record = recordOf(profileId);
     record.setsSinceAgencyChange = agencyChanged
         ? 0
         : record.setsSinceAgencyChange + 1;
+    if (agencyChanged) record.agencyRose = agencyRose;
     _changed();
   }
 
@@ -344,6 +356,23 @@ abstract final class TierAdvancement {
 
   /// Sets after an agency change in which a tier promotion waits.
   static const int lockoutSets = 1;
+
+  /// The level a set is PLAYED at (card 169). Right after agency rises the
+  /// new gesture is the one new demand, so the first set at the new agency
+  /// plays the game's easiest tier; the next set restores the child's own.
+  /// Presentation only: the child's level is never changed, and rounds
+  /// played below it are not tier evidence (they never are), so nothing is
+  /// lost and nothing has to be climbed again.
+  static int? easedLevel({
+    required int? level,
+    required int setsSinceAgencyChange,
+    required bool agencyRose,
+  }) {
+    if (level == null || !agencyRose || setsSinceAgencyChange != 0) {
+      return level;
+    }
+    return 0;
+  }
 
   static TierEvaluation evaluate({
     required GameTierRecord record,

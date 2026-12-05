@@ -133,7 +133,7 @@ class GameEntry {
         RoundSetLength.standard;
     return GameEntry(
       agency: agency,
-      level: profile?.levelOf(gameId),
+      level: GameSession.levelToPlay(context, gameId),
       rounds: lengths.lengthFor(agency),
       progress: const ProgressSource.ownSet(),
     );
@@ -189,6 +189,23 @@ class SetReport {
 
 /// What happens when any game's set ends, the same in every game.
 abstract final class GameSession {
+  /// The level the active child's next set of [gameId] plays at: their own,
+  /// eased to the easiest tier for the first set after their agency rose
+  /// (card 169, [TierAdvancement.easedLevel]). Null with no child.
+  static int? levelToPlay(BuildContext context, String gameId) {
+    final profile = _read<ProfileState>(context)?.activeProfile;
+    if (profile == null) return null;
+    final level = profile.levelOf(gameId);
+    final tiers = _read<TierProgressState>(context);
+    if (tiers == null) return level;
+    final record = tiers.recordOf(profile.id);
+    return TierAdvancement.easedLevel(
+      level: level,
+      setsSinceAgencyChange: record.setsSinceAgencyChange,
+      agencyRose: record.agencyRose,
+    );
+  }
+
   /// Counts the session and runs agency advancement against it, writing a
   /// change back to the active profile. Returns the evaluation, or null with
   /// no active profile (dev-gate sessions and most widget tests) — a session
@@ -247,7 +264,11 @@ abstract final class GameSession {
           rounds: part.rounds,
         );
       }
-      tiers.finishSet(profile.id, agencyChanged: next != null);
+      tiers.finishSet(
+        profile.id,
+        agencyChanged: next != null,
+        agencyRose: evaluation.change == AgencyChange.advance,
+      );
       // Tier: evaluated HERE, once per set, never per round — see
       // TierAdvancement for why.
       final record = tiers.recordOf(profile.id);
@@ -316,6 +337,7 @@ abstract final class RoundLogging {
           game: report.gameType,
           agency: report.agency,
           level: report.level,
+          childLevel: profile?.levelOf(report.gameType),
           source: source,
         ),
     ]);
