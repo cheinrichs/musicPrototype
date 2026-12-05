@@ -42,15 +42,18 @@ const List<_MeadowSpot> _meadowLayout = [
   _MeadowSpot(Instrument.piano, 0.33, 0.84, 0.82),
 ];
 
-/// Sound Playground — tap an instrument to hear a melody
-class PlaygroundScreen extends StatefulWidget {
-  const PlaygroundScreen({super.key});
+/// The Instrument Garden — tap an instrument to hear a melody. It was the
+/// whole Sound Playground until Concert Grove joined it (Trello card 237);
+/// now it opens from the Playground's landing screen, and its back button
+/// returns there.
+class InstrumentGardenScreen extends StatefulWidget {
+  const InstrumentGardenScreen({super.key});
 
   @override
-  State<PlaygroundScreen> createState() => _PlaygroundScreenState();
+  State<InstrumentGardenScreen> createState() => _InstrumentGardenScreenState();
 }
 
-class _PlaygroundScreenState extends State<PlaygroundScreen> {
+class _InstrumentGardenScreenState extends State<InstrumentGardenScreen> {
   Instrument? _activeInstrument;
 
   @override
@@ -98,14 +101,18 @@ class _PlaygroundScreenState extends State<PlaygroundScreen> {
             children: [
               Positioned.fill(child: _buildMeadow()),
               Positioned(top: 0, left: 0, right: 0, child: _buildTitlePlate()),
-              // Back to the SongStone landing screen. Deliberately a
+              // Back to the Playground's landing screen. Deliberately a
               // sibling of the title plate rather than nested inside it —
               // the plate is wrapped in IgnorePointer so taps fall through
               // to the meadow underneath, which would swallow this too.
               Positioned(
                 top: AppSpacing.sm,
                 left: AppSpacing.lg,
-                child: const BackHomeButton(),
+                child: CircleIconButton(
+                  icon: Icons.arrow_back_rounded,
+                  tooltip: 'Back',
+                  onTap: () => Navigator.of(context).maybePop(),
+                ),
               ),
             ],
           ),
@@ -146,7 +153,7 @@ class _PlaygroundScreenState extends State<PlaygroundScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'Sound Playground',
+                  'Instrument Garden',
                   style: AppTypography.heading2.copyWith(
                     color: AppColors.forest,
                   ),

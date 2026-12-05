@@ -70,6 +70,7 @@ flutter:
     - assets/audio/percussion/drum/
     - assets/audio/sfx/
     - assets/audio/playground/
+    - assets/audio/songs/twinkle/
     - assets/audio/voice/
     - assets/images/characters/
     - assets/images/characters/clef/

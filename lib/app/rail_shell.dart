@@ -9,7 +9,7 @@ import 'rail_destination.dart';
 export 'rail_destination.dart';
 import '../journey/journey_screen.dart';
 import '../ui/screens/home_screen.dart';
-import '../ui/screens/playground_screen.dart';
+import '../playground/playground_screen.dart';
 
 /// The rail's geometry, shared so the Journey can aim a reward at an icon
 /// and keep its map clear of the panel.
