@@ -62,9 +62,9 @@ class _Dot extends StatelessWidget {
       height: RoundDots.dotSize,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: filled ? AppColors.gold : const Color(0x33000000),
+        color: filled ? AppColors.dotDone : const Color(0x33000000),
         border: Border.all(
-          color: filled ? AppColors.goldDeep : AppColors.ivory,
+          color: filled ? Colors.white : AppColors.ivory,
           width: 2,
         ),
         boxShadow: const [BoxShadow(color: Color(0x66000000), spreadRadius: 1)],

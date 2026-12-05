@@ -101,6 +101,12 @@ class AppColors {
   );
   static const Color buttonBlueShadow = Color(0xFF3E647E);
 
+  /// A played round's dot (RoundDots). Bright blue from the continue bar's
+  /// family: the scenes are greens and golds, so tan vanished into them
+  /// (Cooper on device) and green would vanish on grass; orange is the
+  /// loud end of the Loud or Quiet dial.
+  static const Color dotDone = Color(0xFF2E8BE0);
+
   static const LinearGradient ctaGradient = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
