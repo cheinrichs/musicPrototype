@@ -6,6 +6,7 @@ import '../journey/journey_state.dart';
 import '../ui/theme/theme.dart';
 import 'cutout_insets.dart';
 import 'router.dart';
+import 'state/round_log.dart';
 import 'state/dev_settings_state.dart';
 import 'state/profile_state.dart';
 import 'state/progress_state.dart';
@@ -31,6 +32,7 @@ class EarTrainerApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => TierProgressState()..load()),
         // Saved per profile on the device — see [JourneyState].
         ChangeNotifierProvider(create: (_) => JourneyState()..load()),
+        ChangeNotifierProvider(create: (_) => RoundLog()..load()),
       ],
       child: MaterialApp.router(
         title: 'Ear Trainer',

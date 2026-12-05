@@ -752,7 +752,13 @@ class HighLowGameState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Times each round for the per-round log.
+  final Stopwatch _roundClock = Stopwatch();
+
   void _startRound() {
+    _roundClock
+      ..reset()
+      ..start();
     final token = ++_roundToken;
     _roundRecorded = false;
     _cancelPendingTimer();
@@ -1398,6 +1404,7 @@ class HighLowGameState extends ChangeNotifier {
     }
     _instrumentation.add(
       RoundInstrumentation(
+        durationMs: _roundClock.elapsedMilliseconds,
         promptNumber: prompt.promptNumber,
         waitedForPlaythrough: _waitedForPlaythrough,
         firstResponseCorrect: _firstResponseCorrect,

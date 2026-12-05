@@ -16,6 +16,7 @@ import '../../../ui/components/game_screen_layout.dart';
 import '../../../ui/components/round_set_end.dart';
 import '../../../ui/theme/theme.dart';
 import '../../game_levels.dart';
+import '../../../app/state/round_log.dart';
 import '../../game_session.dart';
 import '../../high_low/ordering/ordering_slot.dart';
 import '../../high_low/widgets/character_art.dart';
@@ -128,15 +129,24 @@ class _BrightDarkScreenState extends State<BrightDarkScreen> {
     );
   }
 
+  SetReport get _setReport => SetReport(
+    gameType: GameLevels.brightDark,
+    agency: _game.agencyStage,
+    rounds: _game.records,
+    correctCount: _game.correctCount,
+    level: _game.tier.index,
+  );
+
+  RoundSource get _logSource => widget.entry?.hosted ?? false
+      ? RoundSource.stone
+      : _picked
+      ? RoundSource.picker
+      : RoundSource.library;
+
   void _onChanged() {
     if (_game.status == GameStatus.completed && _setEndTimer == null) {
-      final report = SetReport(
-        gameType: GameLevels.brightDark,
-        agency: _game.agencyStage,
-        rounds: _game.records,
-        correctCount: _game.correctCount,
-        level: _game.tier.index,
-      );
+      final report = _setReport;
+      RoundLogging.logSet(context, report, source: _logSource);
       // Hosted (a stone): the report goes back to the host. Only once.
       final onFinished = widget.entry?.onFinished;
       if (onFinished != null) {
@@ -186,6 +196,9 @@ class _BrightDarkScreenState extends State<BrightDarkScreen> {
       header: HighLowHeader(
         onClose: () {
           _game.leaveSet();
+          if (_game.status != GameStatus.completed) {
+            RoundLogging.logSet(context, _setReport, source: _logSource);
+          }
           final onLeave = widget.entry?.onLeave;
           if (onLeave != null) return onLeave();
           context.go(AppRoutes.home);

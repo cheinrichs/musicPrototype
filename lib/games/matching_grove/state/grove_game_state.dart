@@ -286,7 +286,13 @@ class GroveGameState extends ChangeNotifier {
     _startRound();
   }
 
+  /// Times each round for the per-round log.
+  final Stopwatch _roundClock = Stopwatch();
+
   void _startRound() {
+    _roundClock
+      ..reset()
+      ..start();
     final token = ++_token;
     _timer?.cancel();
     _release();
@@ -666,6 +672,7 @@ class GroveGameState extends ChangeNotifier {
         : round.answerStump;
     _records.add(
       RoundInstrumentation(
+        durationMs: _roundClock.elapsedMilliseconds,
         promptNumber: _index + 1,
         waitedForPlaythrough: _waitedForPlaythrough,
         // Not hearing evidence where the answer can be SEEN: Observe, and

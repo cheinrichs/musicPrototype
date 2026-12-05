@@ -31,6 +31,7 @@ import '../../../ui/components/glow_wiggle_character.dart';
 import '../../../ui/theme/theme.dart';
 import '../models/high_low_instrument.dart';
 import '../../game_levels.dart';
+import '../../../app/state/round_log.dart';
 import '../../game_session.dart';
 import '../models/round_report.dart';
 import '../services/round_report_service.dart';
@@ -245,6 +246,17 @@ class _HighLowScreenState extends State<HighLowScreen> {
     super.dispose();
   }
 
+  SetReport get _setReport => SetReport(
+    gameType: 'high_low',
+    agency: _gameState.agencyStage,
+    rounds: _gameState.instrumentation,
+    correctCount: _gameState.correctCount,
+    level: _gameState.conceptTier.index,
+  );
+
+  RoundSource get _logSource =>
+      widget.entry?.hosted ?? false ? RoundSource.stone : RoundSource.library;
+
   void _onGameStateChanged() {
     if (_gameState.confettiTrigger != _lastConfettiTrigger) {
       _lastConfettiTrigger = _gameState.confettiTrigger;
@@ -253,13 +265,8 @@ class _HighLowScreenState extends State<HighLowScreen> {
     // Once per set: the screen now stays up for the full bar's beat, so
     // later notifications must not complete the session twice.
     if (_gameState.status == GameStatus.completed && _setEndTimer == null) {
-      final report = SetReport(
-        gameType: 'high_low',
-        agency: _gameState.agencyStage,
-        rounds: _gameState.instrumentation,
-        correctCount: _gameState.correctCount,
-        level: _gameState.conceptTier.index,
-      );
+      final report = _setReport;
+      RoundLogging.logSet(context, report, source: _logSource);
       // Hosted (a stone): the report goes back to the host, which records
       // it and decides what comes next. Off the listener, and only once.
       final onFinished = widget.entry?.onFinished;
@@ -415,6 +422,9 @@ class _HighLowScreenState extends State<HighLowScreen> {
               onClose: () {
                 // Leaving is its own logged event (card 196).
                 _gameState.leaveSet();
+                if (_gameState.status != GameStatus.completed) {
+                  RoundLogging.logSet(context, _setReport, source: _logSource);
+                }
                 final onLeave = widget.entry?.onLeave;
                 if (onLeave != null) return onLeave();
                 final extra =

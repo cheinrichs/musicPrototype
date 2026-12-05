@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../app/config.dart';
 import '../../app/state/profile_state.dart';
+import '../../app/state/round_log.dart';
 import '../../games/game_levels.dart';
 import '../../games/tier_progression.dart';
 import '../../journey/journey_art.dart';
@@ -107,6 +108,9 @@ class SettingsScreen extends StatelessWidget {
             ),
           ],
           const Divider(),
+          const _ExportLogTile(includeDev: false),
+          if (kDevProfileCompiledIn && showDevProfile)
+            const _ExportLogTile(includeDev: true),
           ListTile(
             leading: const Icon(Icons.info_outline_rounded),
             title: const Text('About and credits'),
@@ -241,5 +245,42 @@ String _evidence(BuildContext context, String profileId, String gameId) {
     return g == null || g.slots.isEmpty ? '' : ' (${g.summary})';
   } on ProviderNotFoundException {
     return '';
+  }
+}
+
+/// Shares the per-round play log (lib/app/state/round_log.dart) through
+/// the share sheet: the only way it leaves the device. Dev rounds stay out
+/// unless [includeDev], which internal builds offer as a second tile.
+class _ExportLogTile extends StatelessWidget {
+  final bool includeDev;
+  const _ExportLogTile({required this.includeDev});
+
+  @override
+  Widget build(BuildContext context) {
+    final RoundLog log;
+    try {
+      log = context.watch<RoundLog>();
+    } on ProviderNotFoundException {
+      return const SizedBox.shrink(); // Tests that don't provide one.
+    }
+    final count = log.entries.where((e) => includeDev || !e.dev).length;
+    return ListTile(
+      key: ValueKey(includeDev ? 'export-log-dev' : 'export-log'),
+      leading: const Icon(Icons.ios_share_rounded),
+      title: Text(
+        includeDev ? 'Export play log, dev rounds included' : 'Export play log',
+      ),
+      subtitle: Text('$count rounds, kept only on this device'),
+      enabled: count > 0,
+      onTap: () {
+        final box = context.findRenderObject() as RenderBox?;
+        log.share(
+          includeDev: includeDev,
+          sharePositionOrigin: box == null
+              ? null
+              : box.localToGlobal(Offset.zero) & box.size,
+        );
+      },
+    );
   }
 }

@@ -19,6 +19,7 @@ import '../../../ui/components/game_screen_layout.dart';
 import '../../../ui/components/round_set_end.dart';
 import '../../../ui/theme/theme.dart';
 import '../../game_levels.dart';
+import '../../../app/state/round_log.dart';
 import '../../game_session.dart';
 import '../../high_low/models/high_low_instrument.dart';
 import '../../high_low/models/scene_layout.dart';
@@ -133,16 +134,22 @@ class _LoudQuietScreenState extends State<LoudQuietScreen> {
     _game.startGame();
   }
 
+  SetReport get _setReport => SetReport(
+    gameType: 'loud_quiet',
+    agency: _game.agencyStage,
+    rounds: _game.records,
+    correctCount: _game.correctCount,
+    level: _game.playedStep,
+  );
+
+  RoundSource get _logSource =>
+      widget.entry?.hosted ?? false ? RoundSource.stone : RoundSource.library;
+
   void _onChanged() {
     // Once per set — the screen stays up for the full bar's beat.
     if (_game.status == GameStatus.completed && _setEndTimer == null) {
-      final report = SetReport(
-        gameType: 'loud_quiet',
-        agency: _game.agencyStage,
-        rounds: _game.records,
-        correctCount: _game.correctCount,
-        level: _game.playedStep,
-      );
+      final report = _setReport;
+      RoundLogging.logSet(context, report, source: _logSource);
       // Hosted (a stone): the report goes back to the host, which records
       // it and decides what comes next. Off the listener, and only once.
       final onFinished = widget.entry?.onFinished;
@@ -227,6 +234,9 @@ class _LoudQuietScreenState extends State<LoudQuietScreen> {
             onClose: () {
               // Leaving is its own logged event (card 196).
               _game.leaveSet();
+              if (_game.status != GameStatus.completed) {
+                RoundLogging.logSet(context, _setReport, source: _logSource);
+              }
               final onLeave = widget.entry?.onLeave;
               if (onLeave != null) return onLeave();
               context.go(AppRoutes.home);

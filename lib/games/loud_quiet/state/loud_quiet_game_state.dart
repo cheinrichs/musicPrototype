@@ -386,7 +386,13 @@ class LoudQuietGameState extends ChangeNotifier {
     _startRound();
   }
 
+  /// Times each round for the per-round log.
+  final Stopwatch _roundClock = Stopwatch();
+
   void _startRound() {
+    _roundClock
+      ..reset()
+      ..start();
     final token = ++_token;
     _cancelTimers();
     _playingIndex = null;
@@ -992,6 +998,7 @@ class LoudQuietGameState extends ChangeNotifier {
     final flight = _flightPlan;
     _records.add(
       RoundInstrumentation(
+        durationMs: _roundClock.elapsedMilliseconds,
         promptNumber: _index + 1,
         waitedForPlaythrough: _waitedForPlaythrough,
         firstResponseCorrect: agencyStage == AgencyStage.observe

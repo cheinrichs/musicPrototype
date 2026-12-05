@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../app/state/dev_settings_state.dart';
 import '../app/state/profile_state.dart';
 import '../app/state/progress_state.dart';
+import '../app/state/round_log.dart';
 import '../models/agency_stage.dart';
 import '../models/round_set_length.dart';
 import 'high_low/models/round_instrumentation.dart';
@@ -288,6 +289,36 @@ abstract final class GameSession {
       }
     }
     return evaluation;
+  }
+}
+
+/// Every set's rounds go to the per-round log, wherever it was played
+/// and however it ended — finished, or left with the close (whose rounds
+/// so far are kept, the round in progress marked left).
+abstract final class RoundLogging {
+  static void logSet(
+    BuildContext context,
+    SetReport report, {
+    required RoundSource source,
+  }) {
+    final log = _read<RoundLog>(context);
+    if (log == null || report.rounds.isEmpty) return;
+    final profile = _read<ProfileState>(context)?.activeProfile;
+    final at = DateTime.now();
+    log.addAll([
+      for (final r in report.rounds)
+        RoundLogEntry.fromRound(
+          r,
+          at: at,
+          profileId: profile?.id,
+          // No profile behind it (the dev gate) counts as dev too.
+          dev: profile?.isDev ?? true,
+          game: report.gameType,
+          agency: report.agency,
+          level: report.level,
+          source: source,
+        ),
+    ]);
   }
 }
 

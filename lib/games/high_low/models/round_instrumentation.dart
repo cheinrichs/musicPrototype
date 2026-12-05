@@ -93,6 +93,12 @@ class RoundInstrumentation {
   /// tight.
   final List<double> missedDropDistances;
 
+  /// How long the round ran, in milliseconds, from its start to the moment
+  /// it was recorded (finished, skipped or left). Null where a game doesn't
+  /// time its rounds. For the per-round log (lib/app/state/round_log.dart):
+  /// a round that drags is a signal that a game is going badly.
+  final int? durationMs;
+
   const RoundInstrumentation({
     required this.promptNumber,
     required this.waitedForPlaythrough,
@@ -106,5 +112,6 @@ class RoundInstrumentation {
     this.skipped = false,
     this.leftSet = false,
     this.missedDropDistances = const [],
+    this.durationMs,
   });
 }
